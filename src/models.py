@@ -5,35 +5,35 @@ Implements:
 2. Non-Linear Spline + One-Hot Logistic Regression
 3. Constrained, Regularized Gradient Boosted Trees (XGBoost & LightGBM)
 4. Diverse 4-Family Stacking Ensemble (SplineLogit + XGB + LGBM + ExtraTrees)
-5. Platt Sigmoid Calibration & Out-of-Fold Decision Threshold Optimization
+5. Platt Sigmoid Calibration and Fixed Classification Thresholds
 6. Repeated Stratified K-Fold CV (5x3 = 15 evaluations) preserving survey weights (wgt)
 """
 
-import warnings
+from hashlib import sha256
 from typing import Any, Callable, Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 from lightgbm import LGBMClassifier
-from scipy import stats
 from sklearn import set_config
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
+from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import ExtraTreesClassifier, StackingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
     balanced_accuracy_score,
     brier_score_loss,
-    confusion_matrix,
     f1_score,
     roc_auc_score,
 )
-from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold, cross_val_predict
+from sklearn.model_selection import RepeatedStratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, SplineTransformer, StandardScaler
 from xgboost import XGBClassifier
+from preprocessor import FEATURE_BLOCKS, RAW_MAIN_EFFECTS_COLS
 
 set_config(enable_metadata_routing=True)
 
@@ -149,63 +149,24 @@ def weighted_ece(
     return float(ece)
 
 
-def compute_weighted_metrics(
-    y_true: np.ndarray,
-    y_prob: np.ndarray,
-    w: np.ndarray,
-    thresh_f1: float = 0.50,
-    thresh_ba: float = 0.50,
-) -> Dict[str, Any]:
-    """Computes survey-weighted discrimination, calibration, and thresholded metrics."""
-    y_pred_05 = (y_prob >= 0.50).astype(int)
-    y_pred_f1 = (y_prob >= thresh_f1).astype(int)
-    y_pred_ba = (y_prob >= thresh_ba).astype(int)
+def weighted_probability_scores(y: np.ndarray, p: np.ndarray, w: np.ndarray) -> Dict[str, float]:
+    """Score probabilities with survey weights on a common scale."""
     return {
-        'roc_auc': roc_auc_score(y_true, y_prob, sample_weight=w),
-        'pr_auc': average_precision_score(y_true, y_prob, sample_weight=w),
-        'brier_score': brier_score_loss(y_true, y_prob, sample_weight=w),
-        'ece': weighted_ece(y_true, y_prob, w, n_bins=10),
-        'f1_05': f1_score(y_true, y_pred_05, sample_weight=w),
-        'f1_opt': f1_score(y_true, y_pred_f1, sample_weight=w),
-        'balanced_acc_05': balanced_accuracy_score(y_true, y_pred_05, sample_weight=w),
-        'balanced_acc_opt': balanced_accuracy_score(y_true, y_pred_ba, sample_weight=w),
-        'thresh_f1': thresh_f1,
-        'thresh_ba': thresh_ba,
-        'confusion_matrix': confusion_matrix(y_true, y_pred_f1),
+        'ROC_AUC': roc_auc_score(y, p, sample_weight=w),
+        'Average_Precision': average_precision_score(y, p, sample_weight=w),
+        'Brier_Score': brier_score_loss(y, p, sample_weight=w),
+        'Weighted_ECE': weighted_ece(y, p, w),
     }
 
 
-def find_optimal_thresholds_oof(
-    model_fn: Callable[[], Any],
-    X_train: pd.DataFrame,
-    y_train: np.ndarray,
-    w_train: np.ndarray,
-    cv_folds: int = 5,
-) -> Tuple[float, float]:
-    """
-    Sweeps cutoffs on out-of-fold validation predictions strictly inside the
-    training set to find thresholds maximizing survey-weighted F1 and Balanced Accuracy.
-    """
-    oof_probs = cross_val_predict(
-        model_fn(),
-        X_train,
-        y_train,
-        cv=cv_folds,
-        method='predict_proba',
-        params={'sample_weight': w_train},
-    )[:, 1]
-
-    best_th_f1, best_f1 = 0.50, -1.0
-    best_th_ba, best_ba = 0.50, -1.0
-    for th in np.linspace(0.25, 0.75, 51):
-        preds = (oof_probs >= th).astype(int)
-        s_f1 = f1_score(y_train, preds, sample_weight=w_train)
-        s_ba = balanced_accuracy_score(y_train, preds, sample_weight=w_train)
-        if s_f1 > best_f1:
-            best_f1, best_th_f1 = s_f1, float(th)
-        if s_ba > best_ba:
-            best_ba, best_th_ba = s_ba, float(th)
-    return best_th_f1, best_th_ba
+def compute_weighted_metrics(y: np.ndarray, p: np.ndarray, w: np.ndarray) -> Dict[str, float]:
+    """Report probability metrics and classification at the common 0.50 cutoff."""
+    predicted = p >= 0.50
+    return {
+        **weighted_probability_scores(y, p, w),
+        'F1_05': f1_score(y, predicted, sample_weight=w),
+        'Balanced_Accuracy_05': balanced_accuracy_score(y, predicted, sample_weight=w),
+    }
 
 
 def train_logistic_baseline(
@@ -250,9 +211,8 @@ def train_logistic_baseline(
     # Fit Spline + One-Hot Logistic Regression for predictive benchmark
     spline_logit = make_spline_logit()
     spline_logit.fit(X_train, y_train, sample_weight=w_train)
-    th_f1, th_ba = find_optimal_thresholds_oof(make_spline_logit, X_train, y_train, w_train, cv_folds=5)
     y_pred_prob = spline_logit.predict_proba(X_test)[:, 1]
-    metrics = compute_weighted_metrics(y_test, y_pred_prob, w_test, thresh_f1=th_f1, thresh_ba=th_ba)
+    metrics = compute_weighted_metrics(y_test, y_pred_prob, w_test)
 
     return {
         'model': spline_logit,
@@ -260,7 +220,7 @@ def train_logistic_baseline(
         'odds_ratios': odds_ratios,
         'metrics': metrics,
         'y_pred_prob': y_pred_prob,
-        'y_pred': (y_pred_prob >= th_f1).astype(int),
+        'y_pred': (y_pred_prob >= 0.50).astype(int),
     }
 
 
@@ -272,264 +232,216 @@ def train_model_with_postprocessing(
     y_test: np.ndarray,
     w_train: np.ndarray,
     w_test: np.ndarray,
-    tune_thresholds: bool = True,
 ) -> Dict[str, Any]:
-    """Fits any weighted model, tunes OOF decision thresholds, and evaluates on held-out test."""
+    """Fit a frozen model specification and score its held-out predictions."""
     clf = model_fn()
     clf.fit(X_train, y_train, sample_weight=w_train)
 
-    if tune_thresholds:
-        th_f1, th_ba = find_optimal_thresholds_oof(model_fn, X_train, y_train, w_train, cv_folds=5)
-    else:
-        th_f1, th_ba = 0.50, 0.50
-
     y_pred_prob = clf.predict_proba(X_test)[:, 1]
-    metrics = compute_weighted_metrics(y_test, y_pred_prob, w_test, thresh_f1=th_f1, thresh_ba=th_ba)
+    metrics = compute_weighted_metrics(y_test, y_pred_prob, w_test)
     return {
         'model': clf,
         'metrics': metrics,
         'y_pred_prob': y_pred_prob,
-        'y_pred': (y_pred_prob >= th_f1).astype(int),
+        'y_pred': (y_pred_prob >= 0.50).astype(int),
     }
 
 
-def run_repeated_cv_benchmark(
-    X_full: pd.DataFrame,
-    y_full: np.ndarray,
-    w_full: np.ndarray,
-    baseline_features: List[str],
-    random_state: int = 42,
-) -> Tuple[pd.DataFrame, Dict[str, np.ndarray]]:
-    """
-    Runs 5x3 Repeated Stratified K-Fold CV (15 evaluations) on core models
-    and 5-fold Stratified CV on the calibrated stack, returning both summary metrics
-    and fold-level ROC-AUC arrays for paired significance testing.
-    """
-    warnings.filterwarnings('ignore')
-    rskf = RepeatedStratifiedKFold(n_splits=5, n_repeats=3, random_state=random_state)
-    skf5 = StratifiedKFold(n_splits=5, shuffle=True, random_state=random_state)
+def development_cv_folds(y: np.ndarray, waves: np.ndarray, random_state: int = 42):
+    """Generate one fixed set of development folds shared by every comparison."""
+    labels = 2 * waves + y
+    splitter = RepeatedStratifiedKFold(n_splits=5, n_repeats=3, random_state=random_state)
+    return list(splitter.split(y, labels))
 
-    no_card_cols = [c for c in X_full.columns if c != 'has_debit_card']
 
-    configs = [
-        ('Baseline XGBoost (9 Core Vars)', lambda: make_xgb_classifier(random_state), X_full[baseline_features], rskf, False),
-        ('Ablation XGBoost (No Debit Card)', lambda: make_xgb_classifier(random_state), X_full[no_card_cols], rskf, False),
-        ('Plain Linear Logit (Enhanced)', lambda: make_plain_logit(random_state=random_state), X_full, rskf, True),
-        ('Spline + OneHot Logit (Enhanced)', lambda: make_spline_logit(random_state=random_state), X_full, rskf, True),
-        ('Regularized XGBoost (Enhanced)', lambda: make_xgb_classifier(random_state), X_full, rskf, True),
-        ('Regularized LightGBM (Enhanced)', lambda: make_lgb_classifier(random_state), X_full, rskf, True),
-        ('Stacked Ensemble + Platt Cal', lambda: make_calibrated_stack(random_state), X_full, skf5, False),
+def positions_fingerprint(positions: np.ndarray) -> str:
+    return sha256(np.sort(positions).astype('<i8').tobytes()).hexdigest()
+
+
+def simple_benchmark_specs(feature_cols: List[str]):
+    """Define low-complexity comparators for the available feature set."""
+    demographic_cols = FEATURE_BLOCKS['Block 1: Socio-Demographics Only']
+    specs = [
+        ('Prevalence only', lambda **_: DummyClassifier(strategy='prior'), ['age']),
+        ('Debit card only', make_plain_logit, ['has_debit_card']),
+        ('Demographics and debit card', make_plain_logit,
+         [c for c in demographic_cols if c in feature_cols] + ['has_debit_card']),
+        ('Additive spline logit', make_spline_logit, [c for c in RAW_MAIN_EFFECTS_COLS if c in feature_cols]),
     ]
-
-    rows = []
-    fold_aucs: Dict[str, np.ndarray] = {}
-    for name, fn, X_sub, splitter, tune_th in configs:
-        aucs, praucs, briers, eces, f1s, baccs = [], [], [], [], [], []
-        for tr_idx, te_idx in splitter.split(X_sub, y_full):
-            X_tr, X_te = X_sub.iloc[tr_idx], X_sub.iloc[te_idx]
-            y_tr, y_te = y_full[tr_idx], y_full[te_idx]
-            w_tr, w_te = w_full[tr_idx], w_full[te_idx]
-
-            clf = fn()
-            clf.fit(X_tr, y_tr, sample_weight=w_tr)
-            prob_te = clf.predict_proba(X_te)[:, 1]
-
-            if tune_th:
-                th_f1, th_ba = find_optimal_thresholds_oof(fn, X_tr, y_tr, w_tr, cv_folds=3)
-            else:
-                th_f1, th_ba = 0.50, 0.50
-
-            aucs.append(roc_auc_score(y_te, prob_te, sample_weight=w_te))
-            praucs.append(average_precision_score(y_te, prob_te, sample_weight=w_te))
-            briers.append(brier_score_loss(y_te, prob_te, sample_weight=w_te))
-            eces.append(weighted_ece(y_te, prob_te, w_te, n_bins=10))
-            f1s.append(f1_score(y_te, (prob_te >= th_f1).astype(int), sample_weight=w_te))
-            baccs.append(balanced_accuracy_score(y_te, (prob_te >= th_ba).astype(int), sample_weight=w_te))
-
-        fold_aucs[name] = np.array(aucs)
-        rows.append(
-            {
-                'Model_Configuration': name,
-                'ROC_AUC_Mean': np.mean(aucs),
-                'ROC_AUC_Std': np.std(aucs),
-                'PR_AUC_Mean': np.mean(praucs),
-                'Brier_Score_Mean': np.mean(briers),
-                'Weighted_ECE_Mean': np.mean(eces),
-                'F1_Score_Mean': np.mean(f1s),
-                'Balanced_Acc_Mean': np.mean(baccs),
-            }
-        )
-        print(
-            f"  [CV] {name:34s} | AUC: {np.mean(aucs):.4f} +/- {np.std(aucs):.3f} "
-            f"| PR-AUC: {np.mean(praucs):.4f} | Brier: {np.mean(briers):.4f} "
-            f"| ECE: {np.mean(eces):.4f} | F1: {np.mean(f1s):.4f}"
-        )
-
-    return pd.DataFrame(rows), fold_aucs
+    if 'wave_2024' in feature_cols:
+        specs.insert(1, ('Survey wave only', make_plain_logit, ['wave_2024']))
+    return specs
 
 
-def _midrank(x: np.ndarray) -> np.ndarray:
-    """Computes midranks for Sun & Xu (2014) fast DeLong variance estimation."""
-    j = np.argsort(x)
-    z = x[j]
-    n = len(x)
-    t = np.zeros(n, dtype=float)
-    i = 0
-    while i < n:
-        k = i
-        while k < n and z[k] == z[i]:
-            k += 1
-        t[i:k] = 0.5 * (i + k - 1) + 1
-        i = k
-    out = np.empty(n, dtype=float)
-    out[j] = t
-    return out
-
-
-def delong_roc_test(y_true: np.ndarray, pred_a: np.ndarray, pred_b: np.ndarray) -> Dict[str, float]:
-    """Two-sided DeLong test comparing two correlated ROC-AUCs on the same test split."""
-    pos = y_true == 1
-    neg = y_true == 0
-    m = int(pos.sum())
-    n = int(neg.sum())
-    preds = np.vstack([pred_a, pred_b])
-    tx = np.array([_midrank(p[pos]) for p in preds])
-    ty = np.array([_midrank(p[neg]) for p in preds])
-    tz = np.array([_midrank(np.concatenate([p[pos], p[neg]])) for p in preds])
-
-    aucs = (tz[:, :m].sum(axis=1) - m * (m + 1) / 2.0) / (m * n)
-    v01 = (tz[:, :m] - tx) / n
-    v10 = 1.0 - (tz[:, m:] - ty) / m
-    sx = np.cov(v01)
-    sy = np.cov(v10)
-    s = sx / m + sy / n
-    diff = float(aucs[0] - aucs[1])
-    var = float(s[0, 0] + s[1, 1] - 2.0 * s[0, 1])
-    if var <= 1e-12:
-        return {'auc_a': float(aucs[0]), 'auc_b': float(aucs[1]), 'z_stat': 0.0, 'p_value': 1.0}
-    z = diff / np.sqrt(var)
-    p = float(2.0 * stats.norm.sf(abs(z)))
-    return {'auc_a': float(aucs[0]), 'auc_b': float(aucs[1]), 'z_stat': float(z), 'p_value': p}
-
-
-def run_statistical_comparisons(
-    fold_aucs: Dict[str, np.ndarray],
-    y_test: np.ndarray,
-    test_probs: Dict[str, np.ndarray],
+def score_development_folds(
+    model_fn: Callable[[], Any], X: pd.DataFrame, y: np.ndarray, w: np.ndarray,
+    folds: List[Tuple[np.ndarray, np.ndarray]],
 ) -> pd.DataFrame:
-    """Computes paired Wilcoxon CV tests and held-out DeLong ROC-AUC tests."""
     rows = []
-    cv_pairs = [
-        ('Regularized XGBoost (Enhanced)', 'Baseline XGBoost (9 Core Vars)', 'Enhanced vs. 9-Var Baseline'),
-        ('Regularized XGBoost (Enhanced)', 'Ablation XGBoost (No Debit Card)', 'Full Model vs. No-Debit-Card Ablation'),
-        ('Regularized XGBoost (Enhanced)', 'Plain Linear Logit (Enhanced)', 'XGBoost vs. Plain Linear Logit'),
-        ('Regularized XGBoost (Enhanced)', 'Spline + OneHot Logit (Enhanced)', 'XGBoost vs. Spline-Logit'),
-    ]
-    for m_a, m_b, label in cv_pairs:
-        a, b = fold_aucs[m_a], fold_aucs[m_b]
-        stat, p = stats.wilcoxon(a, b)
+    for number, (train, test) in enumerate(folds, start=1):
+        model = model_fn().fit(X.iloc[train], y[train], sample_weight=w[train])
+        prob = model.predict_proba(X.iloc[test])[:, 1]
         rows.append({
-            'Test_Type': '5x3 CV Paired Wilcoxon',
-            'Comparison': label,
-            'Metric_A': float(np.mean(a)),
-            'Metric_B': float(np.mean(b)),
-            'Diff_A_minus_B': float(np.mean(a - b)),
-            'Statistic': float(stat),
-            'p_value': float(p),
-        })
-
-    delong_pairs = [
-        ('Stacked + Platt Cal', 'Spline-Logit (Baseline+)', 'Held-Out DeLong: Calibrated Stack vs. Spline-Logit'),
-        ('XGBoost (Reg+FE)', 'Spline-Logit (Baseline+)', 'Held-Out DeLong: XGBoost vs. Spline-Logit'),
-    ]
-    for m_a, m_b, label in delong_pairs:
-        dl = delong_roc_test(y_test, test_probs[m_a], test_probs[m_b])
-        rows.append({
-            'Test_Type': 'Held-Out Unweighted DeLong',
-            'Comparison': label,
-            'Metric_A': dl['auc_a'],
-            'Metric_B': dl['auc_b'],
-            'Diff_A_minus_B': dl['auc_a'] - dl['auc_b'],
-            'Statistic': dl['z_stat'],
-            'p_value': dl['p_value'],
+            'Fold': number,
+            'Train_N': len(train),
+            'Validation_N': len(test),
+            'Validation_Positions_SHA256': positions_fingerprint(test),
+            **compute_weighted_metrics(y[test], prob, w[test]),
         })
     return pd.DataFrame(rows)
 
 
+def run_repeated_cv_benchmark(
+    X: pd.DataFrame,
+    y: np.ndarray,
+    w: np.ndarray,
+    baseline_features: List[str],
+    folds: List[Tuple[np.ndarray, np.ndarray]],
+    random_state: int = 42,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Score every candidate on the same development-only folds."""
+    configs = [
+        *[(name, factory, X[cols]) for name, factory, cols in simple_benchmark_specs(list(X))],
+        ('Baseline XGBoost (9 Core Vars)', make_xgb_classifier, X[baseline_features]),
+        ('Ablation XGBoost (No Debit Card)', make_xgb_classifier, X.drop(columns='has_debit_card')),
+        ('Plain Linear Logit (Enhanced)', make_plain_logit, X),
+        ('Spline + OneHot Logit (Enhanced)', make_spline_logit, X),
+        ('Regularized XGBoost (Enhanced)', make_xgb_classifier, X),
+        ('Regularized LightGBM (Enhanced)', make_lgb_classifier, X),
+        ('Stacked Ensemble + Platt Cal', make_calibrated_stack, X),
+    ]
+    summaries = []
+    fold_tables = []
+    metric_cols = ('ROC_AUC', 'Average_Precision', 'Brier_Score', 'Weighted_ECE', 'F1_05', 'Balanced_Accuracy_05')
+    for name, factory, design in configs:
+        scores = score_development_folds(lambda: factory(random_state=random_state), design, y, w, folds)
+        fold_tables.append(scores.assign(Model_Configuration=name))
+        summaries.append({
+            'Model_Configuration': name,
+            'N_Folds': len(scores),
+            **{f'{key}_Mean': float(scores[key].mean()) for key in metric_cols},
+            'ROC_AUC_Std': float(scores['ROC_AUC'].std(ddof=0)),
+        })
+        print(f"  [CV] {name:34s} | AUC: {scores['ROC_AUC'].mean():.4f} | AP: {scores['Average_Precision'].mean():.4f}")
+    return pd.DataFrame(summaries), pd.concat(fold_tables, ignore_index=True)
+
+
 def run_hierarchical_ablation(
-    X_full: pd.DataFrame,
-    y_full: np.ndarray,
-    w_full: np.ndarray,
+    X: pd.DataFrame,
+    y: np.ndarray,
+    w: np.ndarray,
     feature_blocks: Dict[str, List[str]],
+    folds: List[Tuple[np.ndarray, np.ndarray]],
     random_state: int = 42,
 ) -> pd.DataFrame:
-    """Runs 5x3 CV across nested theoretical feature blocks for Logit and XGBoost."""
-    rskf = RepeatedStratifiedKFold(n_splits=5, n_repeats=3, random_state=random_state)
+    """Score feature blocks on the same development folds as the model benchmark."""
     rows = []
     for block_name, cols in feature_blocks.items():
-        X_sub = X_full[cols].reset_index(drop=True)
-        for model_label, fn in [
-            ('Plain Logit', lambda: make_plain_logit(random_state=random_state)),
-            ('XGBoost', lambda: make_xgb_classifier(random_state=random_state)),
-        ]:
-            aucs, praucs, briers = [], [], []
-            for tr_idx, te_idx in rskf.split(X_sub, y_full):
-                clf = fn()
-                clf.fit(X_sub.iloc[tr_idx], y_full[tr_idx], sample_weight=w_full[tr_idx])
-                p = clf.predict_proba(X_sub.iloc[te_idx])[:, 1]
-                aucs.append(roc_auc_score(y_full[te_idx], p, sample_weight=w_full[te_idx]))
-                praucs.append(average_precision_score(y_full[te_idx], p, sample_weight=w_full[te_idx]))
-                briers.append(brier_score_loss(y_full[te_idx], p, sample_weight=w_full[te_idx]))
+        for name, factory in [('Plain Logit', make_plain_logit), ('XGBoost', make_xgb_classifier)]:
+            scores = score_development_folds(lambda: factory(random_state=random_state), X[cols], y, w, folds)
             rows.append({
                 'Feature_Block': block_name,
                 'Num_Features': len(cols),
-                'Model': model_label,
-                'ROC_AUC_Mean': float(np.mean(aucs)),
-                'ROC_AUC_Std': float(np.std(aucs)),
-                'PR_AUC_Mean': float(np.mean(praucs)),
-                'Brier_Mean': float(np.mean(briers)),
+                'Model': name,
+                'N_Folds': len(scores),
+                'ROC_AUC_Mean': scores['ROC_AUC'].mean(),
+                'ROC_AUC_Std': scores['ROC_AUC'].std(ddof=0),
+                'Average_Precision_Mean': scores['Average_Precision'].mean(),
+                'Brier_Score_Mean': scores['Brier_Score'].mean(),
+            })
+    return pd.DataFrame(rows)
+
+
+def paired_weighted_intervals(
+    evaluation: str, y: np.ndarray, w: np.ndarray, waves: np.ndarray,
+    predictions: Dict[str, np.ndarray], reference: str, n_draws: int = 1000, random_state: int = 42,
+) -> pd.DataFrame:
+    """Paired respondent bootstrap for fixed predictions, resampling within wave."""
+    rng = np.random.default_rng(random_state)
+    groups = [np.flatnonzero(waves == wave) for wave in np.unique(waves)]
+    models = list(predictions)
+    point = pd.DataFrame.from_dict(
+        {name: weighted_probability_scores(y, p, w) for name, p in predictions.items()}, orient='index',
+    )
+    bootstrap = np.empty((n_draws, len(models), len(point.columns)))
+    retained = 0
+    for _ in range(n_draws):
+        idx = np.concatenate([rng.choice(group, size=len(group), replace=True) for group in groups])
+        if np.unique(y[idx]).size != 2:
+            continue
+        for j, name in enumerate(models):
+            bootstrap[retained, j] = list(weighted_probability_scores(y[idx], predictions[name][idx], w[idx]).values())
+        retained += 1
+    if retained == 0:
+        raise ValueError('No bootstrap draws included both outcome classes')
+
+    ref = models.index(reference)
+    rows = []
+    for j, name in enumerate(models):
+        for k, metric in enumerate(point.columns):
+            values = bootstrap[:retained, j, k]
+            lo, hi = np.quantile(values, [0.025, 0.975])
+            diffs = values - bootstrap[:retained, ref, k]
+            diff_lo, diff_hi = np.quantile(diffs, [0.025, 0.975])
+            rows.append({
+                'Evaluation': evaluation, 'Model': name, 'Reference': reference, 'Metric': metric,
+                'Estimate': point.loc[name, metric], 'CI_Low': lo, 'CI_High': hi,
+                'Difference_vs_Reference': point.loc[name, metric] - point.loc[reference, metric],
+                'Difference_CI_Low': diff_lo, 'Difference_CI_High': diff_hi, 'Bootstrap_Draws': retained,
             })
     return pd.DataFrame(rows)
 
 
 def run_cross_wave_transfer(
     capable_df: pd.DataFrame,
+    development_positions: np.ndarray,
     feature_cols: List[str],
     random_state: int = 42,
-) -> pd.DataFrame:
-    """Evaluates out-of-distribution temporal generalization (2021->2024 and 2024->2021)."""
-    wave_invariant = [c for c in feature_cols if 'wave' not in c]
-    df21 = capable_df[capable_df['survey_wave'] == 2021].reset_index(drop=True)
-    df24 = capable_df[capable_df['survey_wave'] == 2024].reset_index(drop=True)
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Fit frozen specifications on development respondents from one source wave."""
+    feature_cols = [c for c in feature_cols if 'wave' not in c]
+    cohort = capable_df.reset_index(drop=True)
+    development = cohort.iloc[development_positions]
+    source_21 = development.loc[development['survey_wave'].eq(2021)]
+    source_24 = development.loc[development['survey_wave'].eq(2024)]
+    target = 'no_digital_merchant_payment'
+    train_n = min(len(source_21), len(source_24))
+    if len(source_21) > train_n:
+        source_21, _ = train_test_split(source_21, train_size=train_n, stratify=source_21[target], random_state=random_state)
+    if len(source_24) > train_n:
+        source_24, _ = train_test_split(source_24, train_size=train_n, stratify=source_24[target], random_state=random_state)
 
-    models = [
-        ('Plain Linear Logit', lambda: make_plain_logit(random_state=random_state)),
-        ('Spline + OneHot Logit', lambda: make_spline_logit(random_state=random_state)),
-        ('Regularized XGBoost', lambda: make_xgb_classifier(random_state=random_state)),
-        ('Regularized LightGBM', lambda: make_lgb_classifier(random_state=random_state)),
-        ('Stacked + Platt Cal', lambda: make_calibrated_stack(random_state=random_state)),
+    specs = [
+        *simple_benchmark_specs(feature_cols),
+        ('Plain Linear Logit', make_plain_logit, feature_cols),
+        ('Spline + OneHot Logit', make_spline_logit, feature_cols),
+        ('Regularized XGBoost', make_xgb_classifier, feature_cols),
+        ('Regularized LightGBM', make_lgb_classifier, feature_cols),
+        ('Stacked + Platt Cal', make_calibrated_stack, feature_cols),
     ]
-
-    rows = []
-    for direction, train_df, test_df in [
-        ('Train 2021 -> Test 2024', df21, df24),
-        ('Train 2024 -> Test 2021', df24, df21),
+    rows, split_rows, interval_tables = [], [], []
+    for direction, train, test_wave, role in [
+        ('Train 2021 -> Test 2024', source_21, 2024, 'Primary forward'),
+        ('Train 2024 -> Test 2021', source_24, 2021, 'Reverse diagnostic'),
     ]:
-        X_tr, y_tr, w_tr = train_df[wave_invariant], train_df['cash_reliant'].values, train_df['wgt'].values
-        X_te, y_te, w_te = test_df[wave_invariant], test_df['cash_reliant'].values, test_df['wgt'].values
-        for m_name, fn in models:
-            clf = fn()
-            clf.fit(X_tr, y_tr, sample_weight=w_tr)
-            prob = clf.predict_proba(X_te)[:, 1]
-            rows.append({
-                'Transfer_Direction': direction,
-                'Model': m_name,
-                'ROC_AUC': float(roc_auc_score(y_te, prob, sample_weight=w_te)),
-                'PR_AUC': float(average_precision_score(y_te, prob, sample_weight=w_te)),
-                'Brier_Score': float(brier_score_loss(y_te, prob, sample_weight=w_te)),
-                'Weighted_ECE': weighted_ece(y_te, prob, w_te, n_bins=10),
-            })
-    return pd.DataFrame(rows)
+        test = cohort.loc[cohort['survey_wave'].eq(test_wave)]
+        split_rows.append({'Evaluation': role, 'Train_N': len(train), 'Test_N': len(test),
+                           'Train_Positions_SHA256': positions_fingerprint(train.index.to_numpy()),
+                           'Test_Positions_SHA256': positions_fingerprint(test.index.to_numpy())})
+        y_tr, w_tr = train[target].to_numpy(), train['wgt'].to_numpy()
+        y_te, w_te = test[target].to_numpy(), test['wgt'].to_numpy()
+        predictions = {}
+        for name, factory, cols in specs:
+            model = factory(random_state=random_state)
+            model.fit(train[cols], y_tr, sample_weight=w_tr)
+            predictions[name] = model.predict_proba(test[cols])[:, 1]
+            rows.append({'Transfer_Direction': direction, 'Evaluation_Role': role, 'Train_N': len(train),
+                         'Test_N': len(test), 'Model': name, **weighted_probability_scores(y_te, predictions[name], w_te)})
+        if role == 'Primary forward':
+            interval_tables.append(paired_weighted_intervals(
+                role, y_te, w_te, test['survey_wave'].to_numpy(), predictions, 'Plain Linear Logit', random_state=random_state,
+            ))
+    return pd.DataFrame(rows), pd.concat(interval_tables, ignore_index=True), pd.DataFrame(split_rows)
 
 
 def compute_calibration_curve_data(
@@ -589,67 +501,22 @@ def run_fairness_audit(
             'Predicted_Cash_Rate': float(np.average(yp, weights=wt)),
             'ROC_AUC': float(roc_auc_score(yt, yp, sample_weight=wt)),
             'Brier_Score': float(brier_score_loss(yt, yp, sample_weight=wt)),
-            'Weighted_ECE': weighted_ece(yt, yp, wt, n_bins=8),
+            'Weighted_ECE': weighted_ece(yt, yp, wt),
             'TPR_Recall': tpr,
             'FPR': fpr,
         })
     return pd.DataFrame(rows)
 
 
-def run_policy_counterfactual_simulation(
-    calibrated_model: Any,
-    capable_df: pd.DataFrame,
-    feature_cols: List[str],
-) -> pd.DataFrame:
-    """
-    Computes associational model-implied counterfactual cash-reliance rates
-    on the 2024 capable cohort (n=1,335) under structural policy interventions.
-    """
-    d24 = capable_df[capable_df['survey_wave'] == 2024].copy().reset_index(drop=True)
-    w24 = d24['wgt'].values
-    base_X = d24[feature_cols].copy()
-    base_rate = float(np.average(calibrated_model.predict_proba(base_X)[:, 1], weights=w24))
-    obs_rate = float(np.average(d24['cash_reliant'].values, weights=w24))
-
-    scenarios = [('Observed 2024 Weighted Rate', obs_rate, 0.0)]
-    scenarios.append(('Baseline Model Prediction (2024)', base_rate, 0.0))
-
-    # Scenario 1: Universal Onboarding Parity (Aadhaar-OTP UPI / Debit Card parity)
-    X_card = base_X.copy()
-    X_card['has_debit_card'] = 1
-    r_card = float(np.average(calibrated_model.predict_proba(X_card)[:, 1], weights=w24))
-    scenarios.append(('Scenario 1: Aadhaar-OTP Onboarding Parity (Card=1)', r_card, (r_card - base_rate) * 100))
-
-    # Scenario 2: Cash-Out Loop Interception (Convert cash wages -> bank wages)
-    X_wage = base_X.copy()
-    mask_cw = X_wage['wage_cash'] == 1
-    X_wage.loc[mask_cw, 'wage_cash'] = 0
-    X_wage.loc[mask_cw, 'wage_bank'] = 1
-    X_wage['cash_inflow_intensity'] = X_wage['wage_cash'] + X_wage['gov_cash'] + X_wage['ag_cash']
-    X_wage['bank_inflow_intensity'] = X_wage['wage_bank'] + X_wage['gov_bank']
-    r_wage = float(np.average(calibrated_model.predict_proba(X_wage)[:, 1], weights=w24))
-    scenarios.append(('Scenario 2: Payroll Digitization (Wage Cash -> Bank)', r_wage, (r_wage - base_rate) * 100))
-
-    # Scenario 3: Combined Onboarding + Wage Digitization
-    X_both = X_wage.copy()
-    X_both['has_debit_card'] = 1
-    r_both = float(np.average(calibrated_model.predict_proba(X_both)[:, 1], weights=w24))
-    scenarios.append(('Scenario 3: Combined Onboarding + Wage Digitization', r_both, (r_both - base_rate) * 100))
-
-    return pd.DataFrame(scenarios, columns=['Policy_Scenario', 'Predicted_Cash_Rate', 'Change_vs_Baseline_pp'])
-
-
 def compare_models(results_dict: Dict[str, Dict[str, Any]]) -> pd.DataFrame:
     """Constructs a comparative held-out evaluation table across all trained models."""
-    metrics = ['roc_auc', 'pr_auc', 'f1_05', 'f1_opt', 'balanced_acc_05', 'balanced_acc_opt', 'brier_score', 'ece']
+    metrics = ['ROC_AUC', 'Average_Precision', 'F1_05', 'Balanced_Accuracy_05', 'Brier_Score', 'Weighted_ECE']
     metric_labels = [
         'ROC-AUC Score',
-        'PR-AUC (Precision-Recall)',
+        'Average Precision',
         'F1-Score (Threshold = 0.50)',
-        'F1-Score (OOF-Tuned Threshold)',
         'Balanced Accuracy (Threshold = 0.50)',
-        'Balanced Accuracy (OOF-Tuned)',
-        'Brier Calibration Score (lower is better)',
+        'Brier Score (lower is better)',
         'Weighted ECE (lower is better)',
     ]
     data = {'Metric': metric_labels}

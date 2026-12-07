@@ -32,6 +32,18 @@ data/raw/*
 data/processed/*
 !data/processed/.gitkeep
 
+# Local manuscript builds and submission exports
+/paper/*.aux
+/paper/*.bbl
+/paper/*.blg
+/paper/*.fdb_latexmk
+/paper/*.fls
+/paper/*.log
+/paper/*.out
+/paper/*.pdf
+/paper/*.synctex.gz
+/Capable_but_Cash_Overleaf.zip
+
 # OS generated
 .DS_Store
 .DS_Store?

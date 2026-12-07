@@ -145,20 +145,21 @@ def run_shap_analysis(
     top15 = importance_df.head(15).iloc[::-1]
     colors = [CATEGORY_COLORS[cat] for cat in top15['Category']]
 
-    fig, ax = plt.subplots(figsize=(10.5, 6.8))
+    fig, ax = plt.subplots(figsize=(7.6, 5.4))
     bars = ax.barh(top15['Label'], top15['Mean_Absolute_SHAP'], color=colors, edgecolor='white', height=0.72)
     for bar, val in zip(bars, top15['Mean_Absolute_SHAP']):
-        ax.text(val + 0.012, bar.get_y() + bar.get_height() / 2, f'{val:.3f}', va='center', fontsize=9.5, color='#222222')
+        ax.text(val + 0.014, bar.get_y() + bar.get_height() / 2, f'{val:.3f}', va='center', fontsize=10, fontweight='bold', color='#222222')
 
-    ax.set_xlim(0, top15['Mean_Absolute_SHAP'].max() * 1.15)
-    ax.set_xlabel('Mean |SHAP Value| (Average Impact on Cash-Reliance Log-Odds)', fontsize=11, fontweight='bold')
-    ax.set_title('Top 15 Drivers of the "Capable-but-Cash" Paradox (TreeSHAP)', fontsize=13, fontweight='bold', pad=12)
+    ax.set_xlim(0, top15['Mean_Absolute_SHAP'].max() * 1.18)
+    ax.tick_params(axis='both', labelsize=10.5)
+    ax.set_xlabel('Mean |SHAP Value| (Impact on Cash Reliance Log Odds)', fontsize=11, fontweight='bold')
+    ax.set_title('Top 15 Drivers of the "Capable but Cash" Paradox (TreeSHAP)', fontsize=12.5, fontweight='bold', pad=10)
     ax.grid(axis='x', linestyle='--', alpha=0.35)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
     legend_handles = [mpatches.Patch(color=c, label=lbl) for lbl, c in CATEGORY_COLORS.items()]
-    ax.legend(handles=legend_handles, loc='lower right', frameon=True, facecolor='white', edgecolor='#dddddd', fontsize=9)
+    ax.legend(handles=legend_handles, loc='lower right', frameon=True, facecolor='white', edgecolor='#dddddd', fontsize=9.2)
     plt.tight_layout()
     plt.savefig(os.path.join(output_dir, 'shap_global_importance.png'), dpi=300, bbox_inches='tight')
     plt.close()
@@ -205,7 +206,7 @@ def run_shap_analysis(
     ax.text(
         41.5,
         age_shap.min() * 0.78,
-        'Age 40+ Cohort:\nZero 2021 to 2024 Shift (+5.8 pp, n.s.)\n+14.7 pp Female AME (p = 0.003)',
+        'Age 40+ respondents',
         color='#b2182b',
         fontsize=9.2,
         fontweight='bold',
@@ -380,12 +381,12 @@ def generate_interactions_and_calibration_figure(
 
 def generate_econometric_figures(
     capable_df: pd.DataFrame,
-    raw_2024_path: str = 'data/raw/Findex_Microdata_2025_updateIndia.csv',
+    raw_capable_2024: pd.DataFrame,
     output_dir: str = 'figures',
 ) -> None:
     """
     Generates publication-grade economics figures:
-    1. econ_ames_forest_plot.png (2021 vs 2024 AMEs in pp with HC1 95% CIs)
+    1. econ_ames_forest_plot.png (2021 vs 2024 contrasts with approximate 95% intervals)
     2. econ_decomposition_and_barriers.png (Detailed Yun-Fairlie Decomposition + fin25e4)
     3. econ_2024_literacy_and_urban_gap.png (Device/Literacy/PIN Gaps + Urban-Rural Divergence)
     """
@@ -398,13 +399,13 @@ def generate_econometric_figures(
         ames_df = pd.read_csv(ames_path)
         key_feats = [
             'has_debit_card', 'wage_bank', 'saved_any', 'borrowed_any',
-            'educ', 'inc_q', 'emergency_not_difficult', 'is_urban', 'female', 'wage_cash',
+            'educ_3_vs_1', 'inc_q_5_vs_1', 'emergency_not_difficult', 'is_urban', 'female', 'wage_cash',
         ]
         sub = ames_df[ames_df['Feature'].isin(key_feats)].copy()
         sub = sub.sort_values('AME_2024', ascending=True).reset_index(drop=True)
 
         y = np.arange(len(sub))
-        fig, ax = plt.subplots(figsize=(11, 6.8))
+        fig, ax = plt.subplots(figsize=(7.8, 5.4))
         ax.axvline(0, color='#333333', linestyle='--', linewidth=1.2)
 
         x21 = sub['AME_2021'] * 100
@@ -412,8 +413,8 @@ def generate_econometric_figures(
         x24 = sub['AME_2024'] * 100
         err24 = np.vstack([(sub['AME_2024'] - sub['CI_Low_2024']) * 100, (sub['CI_High_2024'] - sub['AME_2024']) * 100])
 
-        ax.errorbar(x21, y - 0.15, xerr=err21, fmt='s', color='#7f7f7f', ecolor='#aaaaaa', elinewidth=1.4, capsize=3, markersize=6.5, label='2021 Wave (AME ± 95% CI)', zorder=3)
-        ax.errorbar(x24, y + 0.15, xerr=err24, fmt='o', color='#1f4e78', ecolor='#4a7ebb', elinewidth=1.6, capsize=3, markersize=7, label='2024 Wave (AME ± 95% CI)', zorder=4)
+        ax.errorbar(x21, y - 0.16, xerr=err21, fmt='s', color='#7f7f7f', ecolor='#aaaaaa', elinewidth=1.4, capsize=3, markersize=6, label='2021 Wave (AME ± 95% CI)', zorder=3)
+        ax.errorbar(x24, y + 0.16, xerr=err24, fmt='o', color='#1f4e78', ecolor='#4a7ebb', elinewidth=1.6, capsize=3, markersize=6.5, label='2024 Wave (AME ± 95% CI)', zorder=4)
 
         for idx, row in sub.iterrows():
             v24 = row['AME_2024'] * 100
@@ -421,22 +422,29 @@ def generate_econometric_figures(
             lo24 = row['CI_Low_2024'] * 100
             pos_x = hi24 + 0.8 if v24 >= 0 else lo24 - 0.8
             ax.text(pos_x, idx + 0.18, f'{v24:+.1f} pp',
-                    ha='left' if v24 >= 0 else 'right', va='center', fontsize=8.5, color='#1f4e78', fontweight='bold')
+                    ha='left' if v24 >= 0 else 'right', va='center', fontsize=9.5, color='#1f4e78', fontweight='bold')
 
         ax.set_yticks(y)
-        ax.set_yticklabels([_label_for(f) for f in sub['Feature']], fontsize=10)
+        contrasts = {
+            'educ_3_vs_1': 'Education level 3 vs 1',
+            'inc_q_5_vs_1': 'Income quintile 5 vs 1',
+            'wage_bank': 'Account wages vs no wages',
+            'wage_cash': 'Cash-only wages vs no wages',
+        }
+        ax.set_yticklabels([contrasts.get(f, _label_for(f)) for f in sub['Feature']], fontsize=10.5)
+        ax.tick_params(axis='x', labelsize=10.5)
         ax.set_xlim(-52, 24)
-        ax.set_ylim(-0.8, len(sub) + 0.5)
-        ax.set_xlabel('Average Marginal Effect on Cash Reliance (Percentage Points, HC1 95% CI)', fontsize=10.5, fontweight='bold')
-        ax.set_title('How Drivers Evolved (2021 → 2024): Survey-Weighted Marginal Effects', fontsize=13, fontweight='bold', pad=18)
+        ax.set_ylim(-0.8, len(sub) + 0.55)
+        ax.set_xlabel('Probability difference (pp, approximate 95% CI)', fontsize=11, fontweight='bold')
+        ax.set_title('Weighted Probability Contrasts by Survey Wave', fontsize=12.5, fontweight='bold', pad=14)
         ax.axvspan(0, 24, color='#d73027', alpha=0.04)
         ax.axvspan(-52, 0, color='#1a9850', alpha=0.04)
-        ax.text(-26, len(sub) - 0.05, '← Reduces Cash Reliance', color='#1a9850', fontsize=9.5, fontweight='bold', ha='center', va='center')
-        ax.text(12, len(sub) - 0.05, 'Increases Cash Reliance →', color='#b2182b', fontsize=9.5, fontweight='bold', ha='center', va='center')
+        ax.text(-26, len(sub) - 0.05, 'Lower probability of nonuse', color='#1a9850', fontsize=9, ha='center', va='center')
+        ax.text(12, len(sub) - 0.05, 'Higher probability of nonuse', color='#b2182b', fontsize=9, ha='center', va='center')
         ax.grid(axis='x', linestyle='--', alpha=0.35)
         ax.spines['top'].set_visible(False)
         ax.spines['right'].set_visible(False)
-        ax.legend(loc='lower right', frameon=True, facecolor='white', edgecolor='#dddddd')
+        ax.legend(loc='lower right', frameon=True, facecolor='white', edgecolor='#dddddd', fontsize=9.5)
         plt.tight_layout()
         plt.savefig(os.path.join(output_dir, 'econ_ames_forest_plot.png'), dpi=300, bbox_inches='tight')
         plt.close()
@@ -444,11 +452,10 @@ def generate_econometric_figures(
     # Figure B: Detailed Yun-Fairlie Decomposition + 2024 Stated Reasons (fin25e4)
     decomp_path = os.path.join(output_dir, 'decomposition_results.csv')
     det_path = os.path.join(output_dir, 'fairlie_detailed_decomposition.csv')
-    if os.path.exists(decomp_path) and os.path.exists(det_path) and os.path.exists(raw_2024_path):
+    if os.path.exists(decomp_path) and os.path.exists(det_path) and not raw_capable_2024.empty:
         dec = pd.read_csv(decomp_path)
         det = pd.read_csv(det_path)
-        df24 = pd.read_csv(raw_2024_path, low_memory=False)
-        c24_cash = df24[(df24['account'] == 1) & (df24['con1'] == 1) & (df24['internet_use'] == 1) & (df24['merchantpay_dig'] == 0)]
+        c24_cash = raw_capable_2024.loc[raw_capable_2024['merchantpay_dig'] == 0]
         sub_r = c24_cash[c24_cash['fin25e4'].isin([1, 2, 3, 4, 5])]
         wt = sub_r['wgt'].sum()
         reason_map = {
@@ -476,7 +483,7 @@ def generate_econometric_figures(
 
         y_d = np.arange(2)
         ax1.barh(y_d, explained, height=0.42, color='#1f4e78', label='Explained by Observed Endowments', edgecolor='white')
-        ax1.barh(y_d, unexplained, left=explained, height=0.42, color='#d95f02', label='Unexplained / Behavioral & Norm Frictions', edgecolor='white')
+        ax1.barh(y_d, unexplained, left=explained, height=0.42, color='#d95f02', label='Unexplained by the model', edgecolor='white')
         for i in range(2):
             ax1.text(explained[i] / 2, i, f'{explained[i]:.1f}%', va='center', ha='center', color='white', fontweight='bold', fontsize=10.5)
             ax1.text(explained[i] + unexplained[i] / 2, i, f'{unexplained[i]:.1f}%', va='center', ha='center', color='white', fontweight='bold', fontsize=10.5)
@@ -510,46 +517,40 @@ def generate_econometric_figures(
         plt.close()
 
     # Figure C: 2024 Device/Literacy/PIN Gaps + Urban-Rural Divergence (No Overlap)
-    if os.path.exists(raw_2024_path):
-        df24 = pd.read_csv(raw_2024_path, low_memory=False)
-        c24 = df24[(df24['account'] == 1) & (df24['con1'] == 1) & (df24['internet_use'] == 1)].copy()
-        c24['cash'] = (c24['merchantpay_dig'] == 0).astype(int)
-
-        def w_rate(sub):
-            return (sub.loc[sub['cash'] == 1, 'wgt'].sum() / sub['wgt'].sum()) * 100
-
-        sms_yes, sms_no = w_rate(c24[c24['con14'] == 1]), w_rate(c24[c24['con14'] != 1])
-        pin_yes, pin_no = w_rate(c24[c24['con19'] == 1]), w_rate(c24[c24['con19'] != 1])
-        sm_yes, sm_no = w_rate(c24[c24['con9'] == 1]), w_rate(c24[c24['con9'] == 2])
+    response_path = os.path.join(output_dir, 'tracker_2024_responses.csv')
+    if not raw_capable_2024.empty and os.path.exists(response_path):
+        rates = pd.read_csv(response_path).pivot(index='Feature', columns='Response', values='Weighted_Nonuse') * 100
+        features = ['uses_smartphone', 'reads_text_messages', 'changes_phone_pin_without_help']
+        displayed = rates.loc[features]
 
         c21 = capable_df[capable_df['survey_wave'] == 2021]
         c24_clean = capable_df[capable_df['survey_wave'] == 2024]
 
         def w_rate_clean(sub):
-            return (sub.loc[sub['cash_reliant'] == 1, 'wgt'].sum() / sub['wgt'].sum()) * 100
+            return (sub.loc[sub['no_digital_merchant_payment'] == 1, 'wgt'].sum() / sub['wgt'].sum()) * 100
 
         u21, u24 = w_rate_clean(c21[c21['is_urban'] == 1]), w_rate_clean(c24_clean[c24_clean['is_urban'] == 1])
         r21, r24 = w_rate_clean(c21[c21['is_urban'] == 0]), w_rate_clean(c24_clean[c24_clean['is_urban'] == 0])
 
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 5.4))
 
-        cats = ['Smartphone\n(Yes vs No)', 'Read SMS\n(Yes vs No)', 'Change PIN Solo\n(Yes vs No)']
+        cats = ['Uses smartphone', 'Reads text messages', 'Changes phone PIN\nwithout help']
         x1 = np.arange(len(cats))
         w_b = 0.34
-        b_y = ax1.bar(x1 - w_b / 2, [sm_yes, sms_yes, pin_yes], width=w_b, color='#1f4e78', label='Has Capability (Yes)')
-        b_n = ax1.bar(x1 + w_b / 2, [sm_no, sms_no, pin_no], width=w_b, color='#b2182b', label='Lacks Capability (No)')
+        b_y = ax1.bar(x1 - w_b / 2, displayed['yes'], width=w_b, color='#1f4e78', label='Yes')
+        b_n = ax1.bar(x1 + w_b / 2, displayed['no'], width=w_b, color='#b2182b', label='No')
         for bar in list(b_y) + list(b_n):
             v = bar.get_height()
             ax1.text(bar.get_x() + bar.get_width() / 2, v + 1.6, f'{v:.1f}%', ha='center', fontweight='bold', fontsize=9.8)
         ax1.set_xticks(x1)
         ax1.set_xticklabels(cats, fontsize=10, fontweight='bold')
         ax1.set_ylim(0, 102)
-        ax1.set_ylabel('Weighted Cash-Reliance Rate (%)', fontsize=10.5, fontweight='bold')
-        ax1.set_title('A. 2024 Connectivity Tracker: Device, Literacy & PIN Gaps', fontsize=12, fontweight='bold', pad=10)
+        ax1.set_ylabel('Weighted digital merchant payment nonuse (%)', fontsize=10, fontweight='bold')
+        ax1.set_title('A. Connectivity Items Among Valid Respondents', fontsize=12, fontweight='bold', pad=10)
         ax1.grid(axis='y', linestyle='--', alpha=0.35)
         ax1.spines['top'].set_visible(False)
         ax1.spines['right'].set_visible(False)
-        ax1.legend(loc='upper left', frameon=True, facecolor='white')
+        ax1.legend(loc='upper center', ncol=2, frameon=True, facecolor='white')
 
         x2 = np.arange(2)
         w_bar = 0.32
@@ -559,31 +560,25 @@ def generate_econometric_figures(
             v = bar.get_height()
             ax2.text(bar.get_x() + bar.get_width() / 2, v + 1.5, f'{v:.1f}%', ha='center', fontweight='bold', fontsize=10)
 
-        u_adj_pp, u_adj_p = -9.2, 0.002
-        r_adj_pp = 3.7
         sub_csv = os.path.join(output_dir, 'subgroup_heterogeneity_ames.csv')
+        adjusted_labels = {}
         if os.path.exists(sub_csv):
             sub_h = pd.read_csv(sub_csv)
-            u_row = sub_h[(sub_h['Subgroup'] == 'Urban') & (sub_h['Feature'] == 'wave_2024')]
-            r_row = sub_h[(sub_h['Subgroup'] == 'Rural') & (sub_h['Feature'] == 'wave_2024')]
-            if not u_row.empty:
-                u_adj_pp = float(u_row['AME_dy_dx'].iloc[0]) * 100
-                u_adj_p = float(u_row['p_value'].iloc[0])
-            if not r_row.empty:
-                r_adj_pp = float(r_row['AME_dy_dx'].iloc[0]) * 100
+            for row in sub_h[sub_h['Feature'] == 'wave_2024'].itertuples():
+                adjusted_labels[row.Subgroup] = f'\n{row.AME_dy_dx * 100:+.1f} pp adjusted'
 
-        ax2.annotate(f'{u24 - u21:+.1f} pp raw\n(adj. {u_adj_pp:+.1f} pp, p={u_adj_p:.3f})', xy=(0.16, u24 + 5.5), xytext=(0.24, 78),
+        ax2.annotate(f'{u24 - u21:+.1f} pp raw{adjusted_labels.get("Urban", "")}', xy=(0.16, u24 + 5.5), xytext=(0.24, 78),
                      ha='center', fontsize=9, fontweight='bold', color='#1a9850',
                      arrowprops=dict(arrowstyle='->', color='#1a9850', lw=1.5))
-        ax2.annotate(f'{r24 - r21:+.1f} pp raw\n(adj. {r_adj_pp:+.1f} pp, n.s.)', xy=(1.16, r24 + 5.5), xytext=(1.16, 78),
+        ax2.annotate(f'{r24 - r21:+.1f} pp raw{adjusted_labels.get("Rural", "")}', xy=(1.16, r24 + 5.5), xytext=(1.16, 78),
                      ha='center', fontsize=9, fontweight='bold', color='#b2182b',
                      arrowprops=dict(arrowstyle='->', color='#b2182b', lw=1.5))
 
         ax2.set_xticks(x2)
         ax2.set_xticklabels([f'Urban Capable Adults\n(n = {(capable_df["is_urban"]==1).sum()})', f'Rural Capable Adults\n(n = {(capable_df["is_urban"]==0).sum()})'], fontsize=10.5, fontweight='bold')
         ax2.set_ylim(0, 98)
-        ax2.set_ylabel('Weighted Cash-Reliance Rate (%)', fontsize=10.5, fontweight='bold')
-        ax2.set_title('B. Spatial Divergence: Urban Digitization vs. Rural Inertia', fontsize=12, fontweight='bold', pad=10)
+        ax2.set_ylabel('Weighted digital merchant payment nonuse (%)', fontsize=10, fontweight='bold')
+        ax2.set_title('B. Wave Differences by Residence', fontsize=12, fontweight='bold', pad=10)
         ax2.grid(axis='y', linestyle='--', alpha=0.35)
         ax2.spines['top'].set_visible(False)
         ax2.spines['right'].set_visible(False)

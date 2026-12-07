@@ -2,13 +2,15 @@
 Master Execution Pipeline:
 Orchestrates end-to-end authentic data loading, leak-free feature engineering,
 Repeated Stratified K-Fold CV, hierarchical & cross-wave transfer benchmarks,
-Platt calibration + DeLong/Wilcoxon tests, fairness & counterfactual audits,
+Platt calibration, paired bootstrap intervals, and subgroup performance audits,
 TreeSHAP explainability + interaction discovery, and full econometric suite.
 """
 
 import os
 import sys
 import warnings
+
+import pandas as pd
 
 from data_loader import load_findex_data
 from econometrics import run_full_econometric_suite
@@ -20,26 +22,33 @@ from explainability import (
 from models import (
     compare_models,
     compute_calibration_curve_data,
+    development_cv_folds,
     make_calibrated_stack,
     make_lgb_classifier,
+    make_plain_logit,
     make_xgb_classifier,
+    paired_weighted_intervals,
+    positions_fingerprint,
     run_cross_wave_transfer,
     run_fairness_audit,
     run_hierarchical_ablation,
-    run_policy_counterfactual_simulation,
     run_repeated_cv_benchmark,
-    run_statistical_comparisons,
+    simple_benchmark_specs,
     train_logistic_baseline,
     train_model_with_postprocessing,
 )
-from preprocessor import filter_capable_cohort, prepare_features_and_targets
+from preprocessor import (
+    audit_2024_merchant_payment_outcomes,
+    filter_capable_cohort,
+    prepare_features_and_targets,
+)
 
 warnings.filterwarnings('ignore')
 
 
 def main():
     print("=" * 80)
-    print("CAPABLE-BUT-CASH PARADOX: LEAK-FREE 2-WAVE EMPIRICAL & XAI PIPELINE")
+    print("DIGITAL MERCHANT PAYMENT PARTICIPATION IN INDIA")
     print("=" * 80)
 
     # 1. Load Data (Strictly authentic World Bank microdata)
@@ -49,19 +58,22 @@ def main():
     except FileNotFoundError as e:
         print(e)
         sys.exit(1)
+    if set(raw_df['survey_wave'].unique()) != {2021, 2024}:
+        raise ValueError('The two-wave benchmark requires both the 2021 and 2024 Findex India files')
 
     print(f"Total surveyed respondents in official dataset: {len(raw_df):,}")
 
     # 2. Filter Cohort
     print("\n[Step 2] Isolating the 'Capable' cohort (Account=1, Mobile=1, Internet=1)...")
     capable_df = filter_capable_cohort(raw_df)
+    raw_capable_2024 = raw_df.loc[capable_df.index[capable_df['survey_wave'].eq(2024)]]
     n_capable = len(capable_df)
     pct_capable = (n_capable / len(raw_df)) * 100
     print(f"Digitally capable sub-population size: {n_capable:,} ({pct_capable:.2f}% of total surveyed)")
 
-    cash_reliant_count = int((capable_df['cash_reliant'] == 1).sum())
-    digital_user_count = int((capable_df['cash_reliant'] == 0).sum())
-    print(f"  - Cash-Reliant (Capable but cash-only in store): {cash_reliant_count:,} ({cash_reliant_count/n_capable*100:.2f}%)")
+    nonuser_count = int((capable_df['no_digital_merchant_payment'] == 1).sum())
+    digital_user_count = int((capable_df['no_digital_merchant_payment'] == 0).sum())
+    print(f"  - No recorded digital merchant payment: {nonuser_count:,} ({nonuser_count/n_capable*100:.2f}%)")
     print(f"  - Digital Adopters (Made digital merchant payment): {digital_user_count:,} ({digital_user_count/n_capable*100:.2f}%)")
 
     os.makedirs('data/processed', exist_ok=True)
@@ -69,42 +81,65 @@ def main():
     print("Saved processed cohort to data/processed/capable_cohort.csv")
 
     # 3. Partition Data (Leak-Free Feature Set)
-    print("\n[Step 3] Preparing strictly leak-free features & stratified train/test partitions...")
+    print("\n[Step 3] Preparing predictors and the stratified development/holdout split...")
     data = prepare_features_and_targets(capable_df, test_size=0.20, random_state=42)
     print(f"Train samples: {len(data['X_train'])}, Test samples: {len(data['X_test'])}")
-    print(f"Leak-free feature dimensionality: {len(data['feature_names'])} features (vs {len(data['baseline_features'])} baseline)")
+    print(f"Pooled predictor count: {len(data['feature_names'])} ({len(data['baseline_features'])} in the reduced set)")
 
     os.makedirs('figures', exist_ok=True)
+    if not raw_capable_2024.empty:
+        outcome_audit = audit_2024_merchant_payment_outcomes(raw_capable_2024)
+        outcome_audit.to_csv('figures/merchant_payment_outcome_audit_2024.csv', index=False)
 
-    # 4. Repeated Stratified K-Fold CV Ablation + Hierarchical Block Ablation
-    print("\n[Step 4] Running 5x3 Repeated Stratified K-Fold CV Ablation (Survey-Weighted)...")
-    cv_df, fold_aucs = run_repeated_cv_benchmark(
-        data['X_full'],
-        data['y_full'],
-        data['w_full'],
+    wave = capable_df['survey_wave'].to_numpy()
+    wave_train, wave_test = wave[data['train_positions']], wave[data['test_positions']]
+    folds = development_cv_folds(data['y_train'], wave_train)
+
+    print("\n[Step 4] Running forward validation and the reverse-wave diagnostic...")
+    transfer_df, forward_intervals, split_manifest = run_cross_wave_transfer(
+        capable_df, data['train_positions'], data['feature_names'], random_state=42,
+    )
+    transfer_df.to_csv('figures/cross_wave_transfer.csv', index=False)
+    split_manifest.loc[len(split_manifest)] = {
+        'Evaluation': 'Pooled holdout', 'Train_N': len(data['train_positions']), 'Test_N': len(data['test_positions']),
+        'Train_Positions_SHA256': positions_fingerprint(data['train_positions']),
+        'Test_Positions_SHA256': positions_fingerprint(data['test_positions']),
+    }
+    split_manifest.to_csv('figures/evaluation_splits.csv', index=False)
+    print(transfer_df.to_string(index=False))
+
+    print("\n[Step 4b] Running shared 5x3 cross-validation on the development sample...")
+    cv_df, cv_fold_scores = run_repeated_cv_benchmark(
+        data['X_train'],
+        data['y_train'],
+        data['w_train'],
         data['baseline_features'],
+        folds,
         random_state=42,
     )
     cv_df.to_csv('figures/cv_ablation_table.csv', index=False)
+    cv_fold_scores.to_csv('figures/cv_fold_scores.csv', index=False)
 
-    print("\n[Step 4b] Running Hierarchical Domain-Block Ablation (Demographics -> Cash-Out -> Depth -> Full)...")
+    print("\n[Step 4c] Running hierarchical domain-block ablation on the same folds...")
     hier_df = run_hierarchical_ablation(
-        data['X_full'],
-        data['y_full'],
-        data['w_full'],
+        data['X_train'],
+        data['y_train'],
+        data['w_train'],
         data['feature_blocks'],
+        folds,
         random_state=42,
     )
     hier_df.to_csv('figures/hierarchical_ablation.csv', index=False)
     print(hier_df.to_string(index=False))
 
-    print("\n[Step 4c] Running Cross-Wave Temporal Generalization (2021 <-> 2024)...")
-    transfer_df = run_cross_wave_transfer(capable_df, data['feature_names'], random_state=42)
-    transfer_df.to_csv('figures/cross_wave_transfer.csv', index=False)
-    print(transfer_df.to_string(index=False))
-
-    # 5. Train Held-Out Models with OOF Threshold Tuning & Calibration
-    print("\n[Step 5] Fitting Held-Out Models (Spline-Logit, XGBoost, LightGBM, Calibrated Stack)...")
+    # 5. Fit the frozen model specifications on the pooled development sample.
+    print("\n[Step 5] Fitting the frozen pooled model specifications...")
+    plain_res = train_model_with_postprocessing(
+        make_plain_logit,
+        data['X_train'], data['y_train'],
+        data['X_test'], data['y_test'],
+        data['w_train'], data['w_test'],
+    )
     logit_res = train_logistic_baseline(
         data['X_train'], data['y_train'],
         data['X_test'], data['y_test'],
@@ -127,12 +162,19 @@ def main():
         data['X_train'], data['y_train'],
         data['X_test'], data['y_test'],
         data['w_train'], data['w_test'],
-        tune_thresholds=False,
     )
 
-    # 6. Evaluate and Compare Held-Out Models + Statistical Tests + Calibration + Fairness + Counterfactuals
+    # 6. Evaluate held-out models, including calibration and subgroup performance.
     print("\n[Step 6] Held-Out Test Set Evaluation (Survey-Weighted):")
     results_map = {
+        **{
+            name: train_model_with_postprocessing(
+                factory, data['X_train'][cols], data['y_train'], data['X_test'][cols],
+                data['y_test'], data['w_train'], data['w_test'],
+            )
+            for name, factory, cols in simple_benchmark_specs(data['feature_names'])
+        },
+        'Plain Linear Logit': plain_res,
         'Spline-Logit (Baseline+)': logit_res,
         'XGBoost (Reg+FE)': xgb_res,
         'LightGBM (Reg+FE)': lgb_res,
@@ -143,12 +185,14 @@ def main():
     comp_df.to_csv('figures/model_comparison_table.csv', index=False)
     logit_res['odds_ratios'].to_csv('figures/logit_odds_ratios.csv')
 
-    stat_df = run_statistical_comparisons(
-        fold_aucs,
-        data['y_test'],
+    holdout_intervals = paired_weighted_intervals(
+        'Pooled holdout', data['y_test'], data['w_test'], wave_test,
         {k: v['y_pred_prob'] for k, v in results_map.items()},
+        'Plain Linear Logit',
     )
-    stat_df.to_csv('figures/statistical_tests.csv', index=False)
+    pd.concat([forward_intervals, holdout_intervals], ignore_index=True).to_csv(
+        'figures/predictive_comparison_intervals.csv', index=False,
+    )
 
     cal_df = compute_calibration_curve_data(
         data['y_test'],
@@ -164,11 +208,6 @@ def main():
     fair_df = run_fairness_audit(data['X_test'], data['y_test'], data['w_test'], stack_res['y_pred_prob'])
     fair_df.to_csv('figures/fairness_audit.csv', index=False)
 
-    cf_df = run_policy_counterfactual_simulation(stack_res['model'], capable_df, data['feature_names'])
-    cf_df.to_csv('figures/policy_counterfactuals.csv', index=False)
-    print("\n[Step 6b] Model-Implied Policy Counterfactuals (2024 Capable Cohort):")
-    print(cf_df.to_string(index=False))
-
     # 7. TreeSHAP Explainability + Interaction Discovery
     print("\n[Step 7] Computing TreeSHAP Values, Interactions & Generating High-Res Visualizations...")
     shap_results = run_shap_analysis(
@@ -180,17 +219,19 @@ def main():
     )
     generate_interactions_and_calibration_figure(output_dir='figures', comp_df=comp_df)
 
-    print("\n[Step 8] Top Ranked Leak-Free Drivers (TreeSHAP):")
-    print(shap_results['importance_df'].head(12).to_string(index=False))
+    print("\n[Step 8] Top pooled XGBoost predictor attributions (TreeSHAP):")
+    print(shap_results['importance_df'][['Feature', 'Mean_Absolute_SHAP']].head(12).to_string(index=False))
 
     # 8. Econometric Suite
     print("\n[Step 9] Running Full Econometric & Behavioral Audit Suite...")
-    run_full_econometric_suite(capable_df, output_dir='figures')
-    generate_econometric_figures(capable_df, output_dir='figures')
+    run_full_econometric_suite(
+        capable_df, raw_capable_2024, capable_df.index[data['train_positions']], output_dir='figures',
+    )
+    generate_econometric_figures(capable_df, raw_capable_2024, output_dir='figures')
 
     print("\n" + "=" * 80)
-    print("LEAK-FREE 2-WAVE EMPIRICAL PIPELINE COMPLETED SUCCESSFULLY!")
-    print("All CV tables, statistical tests, SHAP figures, and econometric CSVs exported to 'figures/'")
+    print("TWO-WAVE ANALYSIS COMPLETED SUCCESSFULLY")
+    print("All CV tables, paired intervals, SHAP figures, and econometric CSVs exported to 'figures/'")
     print("=" * 80)
 
 

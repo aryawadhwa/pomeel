@@ -9,7 +9,6 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{array}
-\usepackage{placeins}
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
 
@@ -20,41 +19,41 @@
 
 \begin{document}
 
-\title{Analyzing India's Rising Currency in Circulation: An Explainable Machine Learning and Econometric Study of the ``Capable but Cash'' Paradox}
+\title{Digital Merchant Payment Participation in India: Evidence from Global Findex 2021 and 2024}
 
 \author{\IEEEauthorblockN{Aarush Garg}
-\IEEEauthorblockA{\textit{Dept. of Computer Science \& Engineering} \\
+\IEEEauthorblockA{\parbox[t]{2.7in}{\centering \textit{Dept. of Computer Science \& Engineering} \\
 \textit{RV College of Engineering}\\
 Bengaluru, India \\
-aarushgarg.ai24@rvce.edu.in}
+aarushgarg.ai24@rvce.edu.in}}
 \and
 \IEEEauthorblockN{Arya Wadhwa}
-\IEEEauthorblockA{\textit{Dept. of Computer Science \& Engineering} \\
+\IEEEauthorblockA{\parbox[t]{2.7in}{\centering \textit{Dept. of Computer Science \& Engineering} \\
 \textit{RV College of Engineering}\\
 Bengaluru, India \\
-aryawadhwa.ai24@rvce.edu.in}
+aryawadhwa.ai24@rvce.edu.in}}
 \and
 \IEEEauthorblockN{Dilraj Singh}
-\IEEEauthorblockA{\textit{Dept. of Computer Science \& Engineering} \\
+\IEEEauthorblockA{\parbox[t]{2.7in}{\centering \textit{Dept. of Computer Science \& Engineering} \\
 \textit{RV College of Engineering}\\
 Bengaluru, India \\
-dilrajsingh.ai24@rvce.edu.in}
+dilrajsingh.ai24@rvce.edu.in}}
 \and
 \IEEEauthorblockN{Dr. Vivekanand S Gogi}
-\IEEEauthorblockA{\textit{Dept. of Industrial Engineering \& Management} \\
+\IEEEauthorblockA{\parbox[t]{2.7in}{\centering \textit{Dept. of Industrial Engineering \& Management} \\
 \textit{RV College of Engineering}\\
 Bengaluru, India \\
-vivekanands@rvce.edu.in}
+vivekanands@rvce.edu.in}}
 }
 
 \maketitle
 
 \begin{abstract}
-Although monthly retail transactions on India's Unified Payments Interface (UPI) grew from 16.58 billion (INR~23.49 lakh crore) in October 2024 to 25.47 billion (INR~31.53 lakh crore) in October 2026 \cite{npci2026}, banknotes in circulation still expanded by 11.9\% in FY 2025 to 2026, reaching INR~41.24 lakh crore in March 2026 with total currency in circulation exceeding INR~43 lakh crore later that year \cite{rbi2026}. By 2024, adult bank account ownership reached 89.0\%, yet weighted digital merchant payment adoption stood at only 18.3\%, less than half the 42\% average across developing economies \cite{worldbank2025}. Pooling World Bank Global Findex India microdata across the 2021 and 2025 (2024 wave) surveys ($N = 6,000$), we isolate the ``Capable but Cash'' cohort ($N_{\text{cap}} = 2,172$) comprising adults who hold a bank account, own a mobile phone, and access the internet. Within this group, 55.7\% unweighted (60.57\% in 2021, 54.80\% weighted in 2024, and 53.16\% among smartphone owners) continue to pay merchants exclusively in cash. In the 2024 survey (\textit{fin25e4}), 77.4\% cite ingrained cash habit, 9.8\% cite merchant refusal, 6.5\% cite distrust, and 2.3\% cite higher digital fees. Using 23 predictors purged of concurrent outcome leakage, we compare weighted Spline Logit, regularized XGBoost and LightGBM, a calibrated four model ensemble (5$\times$3 CV ROC AUC $= 0.8483 \pm 0.025$; holdout test AUC $= 0.8426$), temporal transfer models, Yun and Fairlie bootstrap decompositions, ordered logit frequency models, and TreeSHAP attributions. Tree ensembles generalize better across survey waves (2024 to 2021 AUC $0.8622$ versus $0.8291$). Debit card absence acts as the primary onboarding bottleneck alongside a 44.3\% carded behavioral segment, and counterfactual parity in cardless onboarding and bank payroll associates with cash reliance declines of $8.83$ to $14.48$ percentage points.
+We analyze digital merchant payment participation in two Global Findex India cross-sections (2021 and 2024, $N = 6,000$). Among the 2,172 adults meeting the survey's account, phone, and internet criteria, 55.7\% had no recorded digital merchant payment in the past year (unweighted). The weighted shares were 60.57\% in 2021 and 54.80\% in 2024. The composite includes online and in-store payments. Using the direct 2024 in-store item, 57.61\% of respondents with a valid yes/no answer reported no in-store digital payment. We compare weighted classifiers, examine transfer across survey waves, and describe associations with account features, income channels, and demographic characteristics. In the primary forward evaluation from 2021 to 2024, weighted ROC AUC was 0.8077 for XGBoost and 0.8083 for linear logistic regression.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Financial Inclusion, Digital Payments, UPI, Currency Demand Paradox, Tax Compliance Friction, Explainable AI, TreeSHAP, XGBoost, Econometric Decomposition, Global Findex.
+Financial Inclusion, Digital Payments, UPI, Currency Demand Paradox, Explainable AI, TreeSHAP, XGBoost, Econometric Decomposition, Global Findex.
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -62,14 +61,14 @@ India's digital public infrastructure combines Aadhaar biometric identity, unive
 
 Reserve Bank of India (RBI) and World Bank statistics point to a more complex pattern. Monthly UPI transactions grew from 16.58 billion (INR~23.49 lakh crore) in October 2024 to 25.47 billion (INR~31.53 lakh crore) in October 2026 \cite{npci2026}. Over the same window, banknotes in circulation increased by 11.9\% annually from INR~36.87 lakh crore (March 2025) to INR~41.24 lakh crore (March 2026), with total currency in circulation exceeding INR~43 lakh crore later in 2026 and concentrating heavily in INR~500 notes \cite{rbi2026, awasthy2022}. Meanwhile, adult account ownership in India rose from 77.5\% in 2021 to 89.0\% in 2024 \cite{demirguc2022, worldbank2025}, matching peers such as Kenya (above 89\%) and Brazil (around 90\%). Yet India's weighted digital merchant payment rate reached only 18.3\% in 2024 (up from 11.9\% in 2021), compared with 42\% across developing economies and 56\% in Kenya \cite{worldbank2025}, whereas Brazil's Pix accelerated formal merchant displacement \cite{duarte2022}.
 
-Aggregate currency demand reflects precautionary hoarding and informal enterprise working capital alongside retail checkout choices \cite{ashworth2020, awasthy2022, awasthy2025}. To avoid ecological fallacy, we isolate individual retail checkout behavior through the ``Capable but Cash'' question: among Indian adults who already hold a bank account, own a mobile phone, and actively use the internet, which structural, behavioral, and digital literacy barriers sustain exclusive cash usage, and how did these mechanisms shift from 2021 to 2024?
+Aggregate currency demand reflects precautionary hoarding and informal enterprise working capital alongside retail checkout choices \cite{ashworth2020, awasthy2022, awasthy2025}. Our empirical question concerns individual merchant-payment participation. We examine how recorded use varies among adults meeting the survey's account, phone, and internet criteria and compare the composite indicator with a direct in-store question in 2024.
 
 Our study makes four empirical contributions:
 \begin{enumerate}
-    \item We pool India microdata from Global Findex 2021 and 2025 ($N = 6,000$; $N_{\text{cap}} = 2,172$), exclude concurrent digital payment proxies to prevent target leakage, and evaluate parametric splines against regularized gradient boosted trees under repeated cross validation and out of sample temporal transfer (2021 to 2024 and 2024 to 2021).
-    \item We isolate debit card possession as India's dominant upstream UPI onboarding bottleneck, verify persistence among the 44.3\% carded segment that remains cash reliant, and test robustness within smartphone owners.
-    \item We pair TreeSHAP feature and interaction attributions with Huber and White (HC1) weighted Average Marginal Effects (AMEs), order invariant Yun and Fairlie decompositions (300 bootstrap draws), ordered logit frequency models (\textit{fin25e3}), and endogeneity sensitivity specifications.
-    \item We connect consumer reports of merchant cash insistence (\textit{fin25e4}) to income tax and Goods and Services Tax (GST) compliance cliffs and compute model implied counterfactual shifts of up to $14.48$ percentage points.
+    \item We pool India microdata from Global Findex 2021 and 2025 ($N = 6,000$; $N_{\text{cap}} = 2,172$) and compare weighted logistic and tree models. The primary predictive evaluation trains on 2021 respondents and scores the 2024 cohort.
+    \item We assess whether debit card possession predicts digital merchant payment participation and report associations among cardholders and smartphone users.
+    \item We report TreeSHAP attributions, survey-weighted probability contrasts, descriptive gap decompositions, and ordered logit estimates for in-store digital payment frequency (\textit{fin25e3}).
+    \item We describe the main reasons respondents report for using cash in stores, including customer reports that merchants accept only cash.
 \end{enumerate}
 
 \section{Theoretical Framework \& Related Work}
@@ -78,24 +77,24 @@ Our study makes four empirical contributions:
 Monetary studies document the currency demand paradox, where rising digital volume coexists with expanding currency stocks held for store of value and precautionary liquidity \cite{ashworth2020, arango2015, awasthy2022}. Subnational evidence from India shows that UPI dampens transactional cash demand, while income growth, informality, and literacy moderate substitution speed \cite{awasthy2025}. Comparative evidence from Brazil's Pix highlights how open merchant interoperability and simplified onboarding speed retail cash displacement \cite{duarte2022}.
 
 \subsection{Effort Expectancy, Risk, and Onboarding Friction}
-Technology adoption frameworks (UTAUT and UTAUT2) identify effort expectancy and perceived risk as core determinants of continued use \cite{venkatesh2003, venkatesh2012, slade2015, oliveira2016}. Multistep mobile authentication, English scripts, SMS OTP workflows, and four to six digit PIN entry increase cognitive load for semi literate users \cite{migliore2022}, while fear of failed settlement and phishing dampens retention \cite{talwar2020}. Before wider Aadhaar OTP enrollment, setting a UPI PIN normally required debit card digits and expiry dates, locking cardless PMJDY holders out of active merchant payments.
+Technology adoption frameworks identify effort expectancy and perceived risk as possible determinants of use \cite{venkatesh2003,venkatesh2012,slade2015,oliveira2016}. NPCI documents UPI PIN setup through Aadhaar OTP or debit card credentials \cite{npci_auth2025}. Findex records debit card possession and aggregates payments made using cards or phones. It does not establish whether a respondent attempted UPI registration, which route was available, or why registration failed.
 
 \subsection{Behavioral Inertia and the Account Cash Out Loop}
-Behavioral economics clarifies why zero transaction fees rarely eliminate cash habits automatically. Status quo bias favors physical payment routines \cite{samuelson1988}, while handing over notes imposes a salient pain of paying that helps low margin households control weekly budgets \cite{prelec1998, thaler1999, soman2001}. Structurally, an account cash out loop emerges when informal workers withdraw wages or welfare transfers immediately upon deposit through ATMs or banking agents \cite{demirguc2022, hernandez2020, sutradhar2024}, leaving retail spending anchored to paper cash.
+Status quo bias and the salience of cash payments may help explain payment habits \cite{samuelson1988,prelec1998,thaler1999,soman2001}. Wage receipt channels can also correlate with the means available for spending. A cash-out mechanism would require evidence linking particular deposits to subsequent cash withdrawals.
 
-\subsection{Merchant Tax Scrutiny}
-Consumer payment behavior also depends on vendor acceptance \cite{arango2015}. Under Section 285BA of India's Income Tax Act, reporting institutions transmit digital settlement totals that populate taxpayers' Annual Information Statement (AIS) and Taxpayer Information Summary (TIS). Although Section 44AD raises presumptive taxation limits to INR~3 crore when at least 95\% of receipts are digital, small merchants face lower GST registration thresholds (INR~20 lakh for services and INR~40 lakh for goods) and Best Judgment assessments under Sections 22 and 63 of the CGST Act, encouraging informal stores to insist on cash.
+\subsection{Merchant Acceptance}
+Merchant acceptance shapes customers' available payment choices \cite{arango2015}. Evidence from small merchants in Jaipur links adoption to perceived customer demand and concerns about tax liability \cite{ligon2019}. The Findex reason item records a customer's stated main reason for paying cash. It measures neither the merchant's motivation nor their registration, turnover, or reporting obligations \cite{findex2024reasons}.
 
 \subsection{Combining Explainable ML and Econometrics}
-Prior Findex studies rely predominantly on linear logit or probit regressions \cite{mukhopadhyay2016, sutradhar2024}, which miss threshold effects unless interactions are specified manually. Gradient boosted decision trees \cite{chen2016} paired with TreeSHAP \cite{lundberg2020} uncover nonlinear synergies directly \cite{maehara2024}, while weighted HC1 econometrics and Yun and Fairlie decompositions \cite{fairlie2005, yun2004} deliver calibrated marginal effects and gap attributions.
+Prior Findex studies have used logit or probit models \cite{mukhopadhyay2016, sutradhar2024}. We use weighted logit to estimate standardized probability contrasts and boosted trees with TreeSHAP to describe the fitted prediction function \cite{chen2016, lundberg2020}.
 
 \section{Data \& Variable Design}
 
 \subsection{Pooled Global Findex India Microdata}
-We pool nationally representative India samples from Global Findex 2021 ($N = 3,000$) \cite{demirguc2022} and Global Findex 2025 covering the 2024 wave ($N = 3,000$, adding the Digital Connectivity Tracker) \cite{worldbank2025}, yielding $N = 6,000$ adults aged 15 and older. Survey weights (\textit{wgt}) normalize to 3,000 per wave. Table~\ref{tab:findex_baseline} compiles external institutional figures alongside weighted Findex baselines.
+We pool the India public-use samples from Global Findex 2021 ($N = 3,000$) \cite{demirguc2022} and Global Findex 2025 covering the 2024 wave ($N = 3,000$, adding the Digital Connectivity Tracker) \cite{worldbank2025}, yielding $N = 6,000$ adults aged 15 and older. The survey methodology lists 3,086 interviews in 2024 and reports geographic exclusions that include the northeastern states, remote islands, and Jammu and Kashmir \cite{findex2025sampling}. The public release does not document how those interviews map to the 3,000 released records. Released weights (\textit{wgt}) sum to 3,000 per wave before applying the cohort filter. Each wave contributes to pooled estimates in proportion to its eligible respondents' weight sum. Table~\ref{tab:findex_baseline} compiles external institutional figures alongside weighted Findex baselines.
 
 \begin{table}[t]
-\caption{Institutional Macro Context and Global Findex India Baselines}
+\caption{Institutional Context and Global Findex India Baselines}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
@@ -120,14 +119,18 @@ Barrier: Higher Digital Costs & 2.3\% (2.2\% all) & Findex \cite{worldbank2025} 
 \end{table}
 
 \subsection{Cohort Isolation, Outcome, and Leakage Control}
-Technically capable adults satisfy three simultaneous criteria:
+The analytic cohort satisfies three criteria:
 \begin{equation}
 \mathcal{C}_{\text{cap}} = \{ i \mid \text{account}_i = 1 \land \text{mobile}_i = 1 \land \text{internet}_i = 1 \}
 \end{equation}
-where \textit{mobile} maps to \textit{con1} and \textit{internet} maps to \textit{internetaccess} (2021) or \textit{internet\_use} (2024). The target indicator is $Y_i = 1$ if the respondent paid retail merchants strictly in cash and $0$ if they completed any digital merchant payment. Table~\ref{tab:cohort} details cohort counts and weighted rates across both surveys.
+The account indicator is the released \textit{account} composite, which covers financial-institution and mobile money accounts. Phone ownership maps to \textit{mobileowner} (2021) and \textit{con1} (2024). The connectivity criterion uses \textit{internetaccess} (2021) and \textit{internet\_use} (2024). The pooled outcome is $Y_i = 1 - \texttt{merchantpay\_dig}_i$. Thus $Y_i=1$ denotes no recorded digital merchant payment in the past year, and $Y_i=0$ denotes at least one recorded digital payment, including payments made online or in-store. The 2024 release groups no, don't know, and refused in code~0. The composite does not establish whether a purchase occurred or how an individual paid for a particular purchase \cite{findex2021codebook,findex2024merchant}. Table~\ref{tab:cohort} reports cohort counts and weighted outcome rates.
+
+For 2024, we check the direct in-store digital payment question (\textit{fin25e2}) separately \cite{findex2024instore}. Among 1,335 cohort members, 564 answered yes, 762 answered no, one answered don't know, and eight had no recorded response. Of the 614 respondents with a positive composite indicator, 50 reported no in-store digital payment. The survey-weighted no share among the 1,326 valid yes/no responses was 57.61\%. This estimate refers to in-store digital payment participation in 2024.
+
+Figures labeled ``cash reliance'' use the composite $Y_i$ outcome. The in-store reasons and frequency analyses use their own survey questions.
 
 \begin{table}[t]
-\caption{Capable Cohort Isolation Across India Survey Waves}
+\caption{Cohort Counts and Merchant Payment Outcomes Across India Survey Waves}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -136,70 +139,82 @@ where \textit{mobile} maps to \textit{con1} and \textit{internet} maps to \texti
 \textbf{Indicator} & \textbf{2021} & \textbf{2024} & \textbf{Pooled} \\
 \midrule
 Total Surveyed Adults ($N$) & 3,000 & 3,000 & 6,000 \\
-Formal Bank Account & 79.1\% & 90.3\% & 84.7\% \\
+Account Indicator & 79.1\% & 90.3\% & 84.7\% \\
 Mobile Phone Owner & 69.6\% & 71.5\% & 70.6\% \\
-Active Internet User & 31.6\% & 51.6\% & 41.6\% \\
+Internet Criterion & 31.6\% & 51.6\% & 41.6\% \\
 \textbf{Capable Cohort ($N_{\text{cap}}$)} & \textbf{837 (27.9\%)} & \textbf{1,335 (44.5\%)} & \textbf{2,172 (36.2\%)} \\
 \quad Digital Payers ($Y=0$) & 348 (41.6\%) & 614 (46.0\%) & 962 (44.3\%) \\
-\quad Cash Users ($Y=1$) & 489 (58.4\%) & 721 (54.0\%) & 1,210 (55.7\%) \\
-Weighted Cash Rate & 60.57\% & 54.80\% & 56.97\% \\
+\quad No recorded digital pay ($Y=1$) & 489 (58.4\%) & 721 (54.0\%) & 1,210 (55.7\%) \\
+Weighted share with $Y=1$ & 60.57\% & 54.80\% & 57.03\% \\
 \bottomrule
 \end{tabularx}
 \label{tab:cohort}
 \end{table}
 
-To prevent leakage from simultaneous digital behavior, utility payment indicators (\textit{pay\_utilities}), general digital payment flags (\textit{anydigpayment}), card usage (\textit{fin4}, \textit{fin5}), mobile money transactions (\textit{fin8}, \textit{fin14a}), and digital remittances are excluded. We construct 23 predictors spanning four blocks: (1) Sociodemographics (age, female gender, education level, income quintile, urban residence, workforce employment, and 2024 wave indicator); (2) Income rails (cash wages, bank wages, cash government transfers, bank government transfers, agricultural cash receipts, plus aggregate cash and bank inflow counts); (3) Financial depth and resilience (debit or ATM card possession via \textit{fin2}, formal savings via \textit{fin17a}, any savings, any borrowing, capacity to raise emergency funds via \textit{fin24} $\in [1,6]$, and low emergency difficulty via \textit{fin24a} $\in \{2,3\}$); and (4) Interactions capturing 2024 urban shifts, 2024 gender shifts, and education by income. For 2024 ($n = 1,335$), we separately incorporate smartphone ownership (\textit{con9}), SMS literacy (\textit{con14}, \textit{con15}, \textit{con16}), phone lock (\textit{con18}), independent PIN modification (\textit{con19}), family permission (\textit{con20}), scam receipt (\textit{con21}), recent internet frequency (\textit{con24}, \textit{con26}), and data bundle purchases (\textit{con27}).
+To prevent leakage from simultaneous digital behavior, utility payment indicators (\textit{pay\_utilities}), general digital payment flags (\textit{anydigpayment}), card usage (\textit{fin4}, \textit{fin5}), mobile money transactions (\textit{fin8}, \textit{fin14a}), and digital remittances are excluded. We construct 23 predictors spanning four blocks: (1) Sociodemographics (age, female gender, education level, income quintile, urban residence, workforce participation, and 2024 wave indicator); (2) Income rails (cash wages, bank wages, cash government transfers, bank government transfers, agricultural cash receipts, plus aggregate cash and bank inflow counts); (3) Financial depth and resilience (debit or ATM card possession via \textit{fin2}, formal savings via \textit{fin17a}, any savings, any borrowing, capacity to raise emergency funds via \textit{fin24} $\in [1,6]$, and low emergency difficulty via \textit{fin24a} $\in \{2,3\}$); and (4) Interactions capturing 2024 urban shifts, 2024 gender shifts, and education by income. For 2024 ($n = 1,335$), we separately incorporate smartphone ownership (\textit{con9}), reported text-message skills (\textit{con14}, \textit{con15}, \textit{con16}), phone lock (\textit{con18}), ability to change the phone PIN (\textit{con19}), rules about phone use (\textit{con20}), scam receipt (\textit{con21}), recent internet frequency (\textit{con24}, \textit{con26}), and data bundle purchases (\textit{con27}).
 
 \section{Methodology \& Research Hypotheses}
 
 \subsection{Core Research Hypotheses}
 \begin{itemize}
-    \item $H_1$ (Literacy and Habit): Practical mobile skills (sending SMS and changing PINs independently) and formal schooling reduce cash dependence beyond raw phone ownership.
-    \item $H_2$ (Cash Out Loop): Cash wage and agricultural receipts elevate cash use at checkout, whereas bank deposited salaries curb it.
+    \item $H_1$ (Connectivity skills): Among respondents eligible for each item, reported messaging experience and the ability to change a phone PIN without help are associated with lower predicted nonuse.
+    \item $H_2$ (Wage payment channel): Among wage recipients, those paid into an account have a lower probability of no recorded digital merchant payment than those paid only in cash.
     \item $H_3$ (Older Cohort Inertia): Adults aged 40 and older exhibit flat digitization across waves alongside stronger gender and agricultural cash penalties rather than a sharp univariate age break.
-    \item $H_4$ (Onboarding vs. Residual Friction): Cardlessness is the primary upstream UPI hurdle, while a sizable carded cash group remains bound by habit, distrust, and uniform merchant refusal (\textit{fin25e4}).
-    \item $H_5$ (Gender Usage Gap): Female capable adults maintain higher cash reliance and pay digitally less frequently even after controlling for account ownership.
+    \item $H_4$ (Debit card possession): Adults who report owning a debit card have a lower probability of no recorded digital merchant payment. We describe the prevalence of the outcome among cardholders.
+    \item $H_5$ (Gender Usage Gap): Within the analytic cohort, women have higher digital merchant payment nonuse. Among in-store digital users, women report lower payment frequency.
 \end{itemize}
 
 \subsection{Predictive Modeling, Calibration, and Explanations}
-We benchmark weighted Plain Linear Logit, B Spline plus indicator Logit (cubic splines on age), regularized XGBoost \cite{chen2016} (depth 3, $\lambda = 2.5$, $\alpha = 0.5$), LightGBM, and a Platt calibrated four family stacking ensemble (Spline Logit, XGBoost, LightGBM, and ExtraTrees). Validation includes: (i) 5$\times$3 repeated stratified cross validation with out of fold threshold optimization and paired Wilcoxon tests; (ii) hierarchical four block ablation; (iii) temporal transfer training on one wave and predicting the other; and (iv) holdout test ($n = 435$) ROC AUC, PR AUC, Brier score, Weighted Expected Calibration Error (ECE), DeLong AUC tests \cite{delong1988}, and subgroup fairness audits. Global rankings, directional effects, and exact pairwise interaction values are derived via TreeSHAP \cite{lundberg2020}.
+We compare survey-weighted linear logit, spline logit with categorical education and income, regularized XGBoost \cite{chen2016}, LightGBM, and a calibrated stack of spline logit, XGBoost, LightGBM, and ExtraTrees. Simple comparators use training prevalence alone, debit-card status alone, demographics plus debit-card status, or additive spline logit on the main effects. A wave-only logit is included in pooled evaluation. The pipeline fixes specifications before fitting. The pooled split contains 1,737 development and 435 holdout respondents. All model and ablation comparisons use the same 15 development folds, with five folds repeated three times and stratified by survey wave and outcome. Scaling, spline construction, stacking, and calibration are fitted inside each training partition. Thresholded scores use 0.50.
 
-\subsection{Econometric Identification and Decomposition}
-Weighted Binomial GLMs with HC1 Huber and White standard errors produce Average Marginal Effects (AMEs) for pooled, wave specific, and subgroup samples. To assess endogeneity in financial depth instruments, sensitivity regressions drop debit card, savings, and borrowing controls; we also isolate the carded subcohort ($N = 1,435$). Group gaps (2021 to 2024 and Female versus Male) are partitioned through order invariant Yun and Fairlie nonlinear decompositions \cite{fairlie2005, yun2004} using 300 weighted bootstrap replicates for 95\% confidence intervals (CIs). Finally, an ordered logit estimates 2024 digital payment frequency (\textit{fin25e3}: below monthly, monthly, or weekly) alongside a logit audit of stated merchant refusal (\textit{fin25e4} $= 1$).
+The primary temporal evaluation fits models on the 2021 development respondents and evaluates the full 2024 cohort. The reverse-wave diagnostic matches the forward training size by subsampling the 2024 development respondents while preserving their outcome proportions. It evaluates the full 2021 cohort. Temporal models exclude wave indicators and their interactions. Pooled and temporal estimates describe separate prediction tasks whose evaluation samples can overlap. The present benchmark reuses public data and specifications that were examined during earlier development, so the estimates are retrospective.
+
+We report weighted ROC AUC, average precision, Brier score, and expected calibration error (ECE) over ten equal-width probability bins. For the primary forward and pooled holdout comparisons, we draw 1,000 paired respondent bootstrap samples within survey wave, keep predictions fixed, and report percentile intervals for the metrics and differences against linear logit. These pointwise intervals approximate evaluation-sample uncertainty conditional on the fitted models. Fold-level variation is descriptive. TreeSHAP is computed on pooled holdout predictions from the fitted XGBoost model \cite{lundberg2020}.
+
+The tracker comparison keeps the 2024 development and holdout respondents from the pooled split. On identical development folds and holdout rows, we compare the same weighted XGBoost specification using core predictors and using the core predictors plus the tracker items. The tracker response encoders fit on the training partition. The paired 2024 holdout intervals use core XGBoost as the reference.
+
+\subsection{Weighted Estimation and Decomposition}
+We fit logistic regressions with the released survey weights. For each binary predictor, we set its value to one and zero in turn for each respondent, holding the other predictors at their observed values. We average the difference in predicted probabilities using the survey weights. We model education and income quintile as categorical predictors and compare each level with level one. For age, we average the derivative of predicted probability with respect to age. The contrasts are adjusted associations standardized to the covariate distribution of the estimation sample.
+
+The public files contain final weights and lack primary sampling unit, sampling-stratum, and replicate weight fields. Approximate 95\% intervals for prevalence and probability contrasts use respondent-level linearization. It treats respondents as independent within survey wave and includes variation in the fitted coefficients and the standardization averages. We show prevalence interval sensitivity to doubling the estimated variance. The gap decomposition \cite{fairlie2005,yun2004} uses 300 respondent-level bootstrap draws retaining the original weights. We assess specification sensitivity by omitting selected financial depth controls and also report results restricted to debit card holders. An ordered logit describes 2024 frequency among respondents with a reported in-store frequency category.
+
+The wage analysis retains the released categories for payments into an account, cash only, other methods, no wage receipt, and unknown or refused responses \cite{findex2021codebook,findex2024wages}. Full-cohort regressions with both wage indicators model wage channel as a categorical predictor, with no wages received as the reference level and separate indicators for account, cash-only, and other methods. These models exclude unknown or missing wage channels. The direct contrast restricts the sample to respondents in the account and cash-only categories. It standardizes over age, gender, education, income quintile, residence, and workforce participation, with a wave indicator in the pooled model. The survey records the receipt channel and lacks linked deposit and withdrawal timing.
 
 \begin{table*}[t]
-\caption{Model Ablation, Temporal Transfer, and Holdout Evaluation Results}
+\caption{Weighted Forward Transfer, Development Cross-Validation, and Holdout Results}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{7pt}
 \begin{tabularx}{\textwidth}{@{} X c c c c @{}}
 \toprule
-\textbf{Evaluation Regime and Model} & \textbf{ROC AUC} & \textbf{PR AUC} & \textbf{Brier Score} & \textbf{Weighted ECE} \\
+\textbf{Evaluation and model} & \textbf{ROC AUC} & \textbf{Average precision} & \textbf{Brier score} & \textbf{Weighted ECE} \\
 \midrule
-\multicolumn{5}{@{}l}{\textit{Panel A: Weighted 5$\times$3 Cross Validation ($N_{\text{cap}} = 2,172$)}} \\
-Baseline XGBoost (9 Core Predictors) & 0.7367 & 0.7869 & 0.2049 & 0.0574 \\
-Ablation XGBoost (Excluding Debit Card) & 0.7924 & 0.8319 & 0.1828 & 0.0605 \\
-Plain Linear Logit (23 Predictors) & 0.8481 & 0.8810 & 0.1570 & 0.0617 \\
-Spline and Indicator Logit (23 Predictors) & 0.8477 & 0.8803 & 0.1570 & 0.0544 \\
-Regularized XGBoost (23 Predictors) & \textbf{0.8483} & \textbf{0.8825} & \textbf{0.1570} & 0.0558 \\
-Regularized LightGBM (23 Predictors) & 0.8466 & 0.8779 & 0.1580 & \textbf{0.0508} \\
-Calibrated Four Family Stacking Ensemble & 0.8476 & 0.8817 & 0.1594 & 0.0634 \\
+\multicolumn{5}{@{}l}{\textit{A. Forward transfer (668 train, 1,335 test)}} \\
+Prevalence only & 0.5000 & 0.5480 & 0.2516 & 0.0625 \\
+Debit card only & 0.7051 & 0.7059 & 0.2042 & 0.0341 \\
+Demographics and debit card & 0.7781 & 0.8055 & 0.1958 & 0.0774 \\
+Additive spline logit & 0.8083 & 0.8448 & 0.1860 & 0.0895 \\
+Plain Linear Logit & 0.8083 & 0.8432 & 0.1871 & 0.0961 \\
+Spline + OneHot Logit & 0.8082 & 0.8439 & 0.1862 & 0.0895 \\
+Regularized XGBoost & 0.8077 & 0.8343 & 0.1818 & 0.0619 \\
+Regularized LightGBM & 0.8121 & 0.8400 & 0.1799 & 0.0597 \\
+Stacked + Platt Cal & 0.8119 & 0.8410 & 0.1814 & 0.0746 \\
 \midrule
-\multicolumn{5}{@{}l}{\textit{Panel B: Temporal Transfer (Train 2024, Test 2021)}} \\
-Plain Linear Logit & 0.8236 & 0.8495 & 0.1664 & 0.0702 \\
-Spline and Indicator Logit & 0.8291 & 0.8612 & 0.1652 & 0.0664 \\
-Regularized XGBoost & \textbf{0.8622} & \textbf{0.9062} & \textbf{0.1491} & 0.0555 \\
-Regularized LightGBM & 0.8543 & 0.8897 & 0.1525 & \textbf{0.0446} \\
+\multicolumn{5}{@{}l}{\textit{B. Development 5x3 cross-validation (1,737 respondents)}} \\
+Baseline XGBoost (9 Core Vars) & 0.7374 & 0.7997 & 0.2044 & 0.0614 \\
+Ablation XGBoost (No Debit Card) & 0.7946 & 0.8415 & 0.1821 & 0.0691 \\
+Plain Linear Logit (Enhanced) & 0.8492 & 0.8870 & 0.1558 & 0.0643 \\
+Spline + OneHot Logit (Enhanced) & 0.8503 & 0.8866 & 0.1550 & 0.0606 \\
+Regularized XGBoost (Enhanced) & 0.8496 & 0.8885 & 0.1561 & 0.0616 \\
+Regularized LightGBM (Enhanced) & 0.8468 & 0.8857 & 0.1576 & 0.0623 \\
+Stacked Ensemble + Platt Cal & 0.8513 & 0.8882 & 0.1560 & 0.0648 \\
 \midrule
-\multicolumn{5}{@{}l}{\textit{Panel C: Temporal Transfer (Train 2021, Test 2024)}} \\
-Spline and Indicator Logit & 0.8085 & \textbf{0.8412} & 0.1845 & 0.0856 \\
-Regularized XGBoost & \textbf{0.8122} & 0.8397 & 0.1790 & 0.0596 \\
-Regularized LightGBM & 0.8111 & 0.8342 & \textbf{0.1782} & \textbf{0.0572} \\
-\midrule
-\multicolumn{5}{@{}l}{\textit{Panel D: Holdout Test Split ($n = 435$)}} \\
-Spline Logit (F1$_{\text{opt}} = 0.8045$) & 0.8362 & 0.8587 & 0.1641 & \textbf{0.0452} \\
-Regularized XGBoost & 0.8409 & \textbf{0.8622} & 0.1610 & 0.0532 \\
-Stacked Ensemble with Platt Calibration & \textbf{0.8426} & 0.8594 & \textbf{0.1605} & 0.0599 \\
+\multicolumn{5}{@{}l}{\textit{C. Pooled holdout (435 respondents)}} \\
+Plain Linear Logit & 0.8359 & 0.8580 & 0.1643 & 0.0403 \\
+Spline-Logit (Baseline+) & 0.8362 & 0.8587 & 0.1641 & 0.0452 \\
+XGBoost (Reg+FE) & 0.8409 & 0.8622 & 0.1610 & 0.0532 \\
+LightGBM (Reg+FE) & 0.8374 & 0.8503 & 0.1627 & 0.0568 \\
+Stacked + Platt Cal & 0.8426 & 0.8594 & 0.1605 & 0.0599 \\
 \bottomrule
 \end{tabularx}
 \label{tab:ml_perf}
@@ -207,27 +222,29 @@ Stacked Ensemble with Platt Calibration & \textbf{0.8426} & 0.8594 & \textbf{0.1
 
 \section{Empirical Results}
 
-\subsection{Cross Validation, Domain Ablation, and Temporal Transfer}
-Table~\ref{tab:ml_perf} presents cross validation, temporal transfer, and holdout test results. Sequential feature additions lift 5$\times$3 CV XGBoost ROC AUC from $0.7205$ (Block 1 demographics) to $0.7636$ (Block 2 income rails), $0.7935$ (Block 3 depth without cards), and $0.8483 \pm 0.025$ in the full 23 predictor specification ($p = 6.1 \times 10^{-5}$ paired Wilcoxon test against both the 9 variable baseline and cardless ablation).
+\subsection{Forward Transfer and Pooled Evaluation}
+In forward transfer from 2021 to 2024, weighted ROC AUC was 0.8077 for XGBoost and 0.8083 for linear logit. The paired AUC difference was $-0.0007$ (approximate 95\% interval $[-0.0089,0.0077]$). LightGBM had the highest forward AUC point estimate (0.8121), with a difference of $0.0038$ against linear logit ($[-0.0052,0.0128]$). LightGBM also had a lower weighted Brier score (0.1799 versus 0.1871, paired difference $-0.0071$, interval $[-0.0127,-0.0016]$). XGBoost's forward average precision was 0.8343 versus 0.8432 for linear logit. These comparisons offer little evidence of an AUC advantage in the primary direction. The reverse diagnostic uses the earlier wave as the target.
 
-Within the pooled CV split, discrimination between Spline Logit and XGBoost is statistically comparable (Wilcoxon $p = 0.639$; holdout DeLong $p = 0.364$). However, tree ensembles generalize substantially better under temporal shift: trained on 2024 and evaluated on 2021, XGBoost outperforms Spline Logit by $+3.31$ AUC points ($0.8622$ versus $0.8291$) with lower calibration error (LightGBM ECE $0.0446$ versus $0.0664$), and maintains higher AUC and lower ECE when transferring from 2021 to 2024 ($0.8122$ versus $0.8085$, ECE $0.0596$ versus $0.0856$). On holdout fairness audits, the calibrated ensemble achieves AUC $0.8747$ for women, $0.8257$ for men, $0.8502$ for rural adults, and $0.8304$ for urban adults, with lower accuracy in the smaller age $\ge 40$ group ($0.7606$, $n = 100$).
+In forward transfer, debit-card status alone yielded AUC 0.7051 and adding demographics raised AUC to 0.7781. The additive spline logit without engineered interactions reached AUC 0.8083 and average precision 0.8448.
+
+On the shared development folds, XGBoost AUC increased from 0.7242 for the demographic block to 0.7606 with income channels, 0.7949 with financial depth, and 0.8496 with the complete predictors. The additive spline logit scored 0.8494 in development and 0.8358 on the pooled holdout. On that holdout, the calibrated stack scored 0.8426 versus 0.8359 for linear logit (paired difference $0.0067$, interval $[-0.0070,0.0199]$). Holdout ECE was 0.0403 for linear logit and 0.0156 for the constant-prevalence baseline, whose AUC was 0.5000. The stack's subgroup holdout AUCs were 0.8747 for women, 0.8257 for men, and 0.7606 for respondents aged 40 or more ($n=100$). These subgroup estimates are descriptive.
 
 \subsection{TreeSHAP Attributions, Interactions, and Calibration}
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.84\textwidth]{shap_interactions_and_calibration.png}
-\caption{A. Leading pairwise TreeSHAP interaction magnitudes explaining cross wave ensemble generalization. B. Holdout test weighted reliability curves across quantile bins ($n = 435$).}
-\label{fig:shap_inter_cal}
-\end{figure*}
-
-Fig.~\ref{fig:shap_global} and Table~\ref{tab:shap_or} compare mean absolute TreeSHAP values against weighted HC1 GLM Odds Ratios (OR). Debit card possession ranks first ($I_j = 0.9330$, $\text{OR} = 0.12, p < 10^{-34}$), followed by the education and income interaction ($0.3320$), active borrowing ($0.3169$, $\text{OR} = 0.39$), active saving ($0.2843$, $\text{OR} = 0.42$), bank inflow count ($0.1796$), bank deposited wages ($0.1745$, $\text{OR} = 0.42$), and female gender ($0.1455$, $\text{OR} = 1.95, p = 0.004$). Pairwise TreeSHAP interactions in Fig.~\ref{fig:shap_inter_cal}A show that debit card ownership compounds strongly with active saving ($0.158$), education by income ($0.141$), and borrowing ($0.072$), while Fig.~\ref{fig:shap_inter_cal}B confirms tight probability calibration across quantile reliability bins. Diagnostic directional beeswarm, age trajectory, wave shift, and individual waterfall plots are provided in the repository figures archive.
+Fig.~\ref{fig:shap_global} and Table~\ref{tab:shap_or} compare mean absolute TreeSHAP values against weighted HC1 GLM Odds Ratios (OR). Debit card possession ranks first ($I_j = 0.9330$, $\text{OR} = 0.12, p < 10^{-34}$), followed by the education and income interaction ($0.3320$), active borrowing ($0.3169$, $\text{OR} = 0.39$), active saving ($0.2843$, $\text{OR} = 0.42$), bank inflow count ($0.1796$), bank deposited wages ($0.1745$, $\text{OR} = 0.42$), and female gender ($0.1455$, $\text{OR} = 1.95, p = 0.004$). Pairwise TreeSHAP interactions in Fig.~\ref{fig:shap_inter_cal}A show that debit card ownership compounds strongly with active saving ($0.158$), education by income ($0.141$), and borrowing ($0.072$), while Fig.~\ref{fig:shap_inter_cal}B shows average predicted and observed probabilities across quantile bins. Diagnostic directional beeswarm, age trajectory, wave shift, and individual waterfall plots are provided in the repository figures archive.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.95\columnwidth]{shap_global_importance.png}
-\caption{Top 15 predictors ranked by Mean $|$TreeSHAP$|$ across the pooled capable cohort ($N_{\text{cap}} = 2,172$).}
+\includegraphics[width=0.98\columnwidth]{shap_global_importance.png}
+\caption{Top 15 predictors ranked by mean absolute TreeSHAP for the pooled XGBoost model on the 435 holdout respondents.}
 \label{fig:shap_global}
 \end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{shap_interactions_and_calibration.png}
+\caption{A. Pairwise TreeSHAP interaction magnitudes for pooled XGBoost on the holdout. B. Weighted holdout reliability curves for selected models across quantile bins ($n = 435$).}
+\label{fig:shap_inter_cal}
+\end{figure*}
 
 \begin{table}[t]
 \caption{Top Predictors: TreeSHAP Importance and HC1 GLM Odds Ratios}
@@ -256,27 +273,28 @@ Fig.~\ref{fig:shap_global} and Table~\ref{tab:shap_or} compare mean absolute Tre
 \end{table}
 
 \subsection{Econometric AMEs, Gap Decomposition, and Robustness}
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.84\textwidth]{econ_decomposition_and_barriers.png}
-\caption{A. Order invariant Yun and Fairlie decomposition (2021 to 2024 and gender). B. Reported cash barriers in 2024 (\textit{fin25e4}, $n = 711$).}
-\label{fig:econ_decomp}
-\end{figure*}
-
-Fig.~\ref{fig:econ_ames} displays wave specific HC1 AMEs with 95\% CIs, and Table~\ref{tab:econ_audit} compiles subgroup and robustness specifications:
+The weighted prevalence of $Y=1$ was 60.57\% in 2021 (approximate 95\% interval 56.66--64.47\%) and 54.80\% in 2024 (51.62--57.98\%). The difference was $-5.76$ pp with an approximate interval of $[-10.80,-0.73]$ pp. Doubling the respondent-level variance gives $[-12.88,1.36]$ pp. The weight-only Kish effective sample sizes were 587 and 937. These estimates compare wave-specific cohorts. Fig.~\ref{fig:econ_ames} shows probability contrasts by wave, and Table~\ref{tab:econ_audit} summarizes selected estimates.
 \begin{enumerate}
-    \item \textbf{Wage Channels and Urban Shift:} Bank wages grew in protective effect from $-4.5$ pp ($p = 0.211$) in 2021 to $-18.9$ pp ($p < 10^{-9}$) in 2024, whereas cash wages increased cash reliance by $+9.4$ pp ($p = 0.008$) overall and $+16.7$ pp ($p < 0.001$) in cities. Urban residency shifted from $+5.5$ pp ($p = 0.105$) in 2021 to $-6.3$ pp ($p = 0.014$) in 2024; separate subgroup regressions confirm a $-9.2$ pp urban drop ($p = 0.002$) alongside flat rural outcomes ($+3.7$ pp, $p = 0.203$).
-    \item \textbf{Age and Endogeneity Sensitivity ($H_3$):} Formal hinge ($p = 0.695$) and quadratic age ($p = 0.385$) specifications refute a sharp step jump at age 40; instead, adults $\ge 40$ showed no digitization gain across waves ($+5.8$ pp, $p = 0.195$ versus $-7.1$ pp, $p = 0.003$ under age 40) and a doubled $+14.7$ pp female penalty ($p = 0.003$). Dropping financial depth controls reinforces bank wages ($-23.8$ pp, $p < 10^{-20}$), cash wages ($+11.8$ pp, $p < 0.001$), and female gender ($+10.7$ pp, $p < 10^{-5}$).
-    \item \textbf{Carded Cash Cohort ($H_4$):} While 55.7\% of cash reliant capable adults lack a debit card, 44.3\% ($n = 549$) already hold one. Among all 1,435 carded capable adults (39.4\% weighted cash reliance), female gender ($+9.4$ pp, $p = 0.001$), bank wages ($-17.3$ pp, $p < 10^{-7}$), agricultural cash ($+16.0$ pp, $p = 0.009$), and schooling ($-13.6$ pp, $p < 10^{-12}$) stay significant.
-    \item \textbf{Yun and Fairlie Decomposition (Fig.~\ref{fig:econ_decomp}):} The 2021 to 2024 decline (60.57\% to 54.80\%, $-5.76$ pp) splits into 50.6\% endowment differences (debit cards $+36.7\%$, borrowing and saving $+71.1\%$, bank wages $+17.4\%$, partly offset as internet adoption expanded into lower income strata) and 49.4\% behavioral change. The $+14.87$ pp gender gap (66.92\% female versus 52.05\% male) is 52.1\% explained by endowments (95\% CI: 35.5\% to 71.5\%; debit cards $+30.2\%$, bank wages $+13.4\%$, borrowing $+7.6\%$) and 47.9\% unexplained within household friction.
+    \item \textbf{Account versus cash wage receipt.} Among 789 recipients paid into an account or only in cash, 27.7\% of account recipients and 74.6\% of cash-only recipients had $Y=1$ (weighted). The pooled standardized account-minus-cash contrast was $-39.1$ pp (approximate 95\% interval $[-47.2,-31.0]$ pp). The wave-specific contrasts were $-23.2$ pp in 2021 ($n=224$) and $-45.3$ pp in 2024 ($n=565$). The full-cohort wage indicators in Fig.~\ref{fig:econ_ames} each compare one channel with the no-wage reference category.
+    \item \textbf{Residence.} Separate within-residence models gave 2024 wave contrasts of $-9.8$ pp in the urban sample and $+3.2$ pp in the rural sample. These models standardize to their own samples.
+    \item \textbf{Age and specification sensitivity.} The age-40 hinge had $p = 0.695$ in the separate HC1 coefficient model. The standardized 2024 wave contrast was $+4.7$ pp for adults aged 40 or more and $-7.5$ pp for younger adults. The approximate interval for the older group was $[-5.1,14.4]$ pp. Omitting debit card, saving, and borrowing yielded contrasts of $-25.4$ pp for bank wages and $+11.8$ pp for cash wages.
+    \item \textbf{Debit card access.} Debit card possession had a standardized contrast of $-39.4$ pp in 2021 and $-30.3$ pp in 2024 (approximate 2024 interval $[-37.1,-23.5]$ pp). Of the 1,210 respondents with $Y=1$, 549 held a debit card. Within the 1,435 cardholders, the weighted prevalence was 39.4\%, and the standardized contrast for bank wages was $-18.1$ pp.
+    \item \textbf{Yun and Fairlie Decomposition (Fig.~\ref{fig:econ_decomp}):} The 2021 to 2024 decline (60.57\% to 54.80\%, $-5.76$ pp) splits into 50.6\% endowment differences (debit cards $+36.7\%$, borrowing and saving $+71.1\%$, bank wages $+17.4\%$, partly offset as internet adoption expanded into lower income strata) and 49.4\% unexplained by the model. The $+14.87$ pp gender gap (66.92\% female versus 52.05\% male) is 52.1\% explained by endowments (95\% CI: 35.5\% to 71.5\%; debit cards $+30.2\%$, bank wages $+13.4\%$, borrowing $+7.6\%$) and 47.9\% unexplained by the model.
 \end{enumerate}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.95\columnwidth]{econ_ames_forest_plot.png}
-\caption{Wave separated weighted Average Marginal Effects (percentage points with HC1 95\% CIs) in 2021 versus 2024.}
+\includegraphics[width=0.98\columnwidth]{econ_ames_forest_plot.png}
+\caption{Standardized probability contrasts and approximate 95\% intervals by wave. The plotted estimates compare discrete predictor levels.}
 \label{fig:econ_ames}
 \end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{econ_decomposition_and_barriers.png}
+\caption{A. Order invariant Yun and Fairlie decomposition (2021 to 2024 and gender). B. Main reasons reported by 2024 respondents with a valid response and $Y=1$ (\textit{fin25e4}, $n = 711$).}
+\label{fig:econ_decomp}
+\end{figure*}
 
 \begin{table}[t]
 \caption{Econometric Sensitivity, Subgroup, Tracker, and Intensive Margin Audits}
@@ -288,15 +306,15 @@ Fig.~\ref{fig:econ_ames} displays wave specific HC1 AMEs with 95\% CIs, and Tabl
 \textbf{Specification and Focal Predictor} & \textbf{Estimate} & \textbf{$p$ value} \\
 \midrule
 Age Hinge $\max(0, \text{age}-40)$ ($N=2,172$) & $-0.0087$ & $0.695$ \\
-Age $\ge 40$ ($n=540$): Female AME & $+14.7$ pp & $0.003$ \\
-Age $\ge 40$ ($n=540$): Wave 2024 AME & $+5.8$ pp & $0.195$ \\
-No Depth Controls: Bank Wages AME & $-23.8$ pp & $<10^{-20}$ \\
-No Depth Controls: Cash Wages AME & $+11.8$ pp & $<0.001$ \\
-Carded ($N=1,435$): Female AME & $+9.4$ pp & $0.001$ \\
-Carded ($N=1,435$): Bank Wages AME & $-17.3$ pp & $<10^{-7}$ \\
-2024 Tracker: Send SMS (\textit{con16}) AME & $-18.3$ pp & $<10^{-4}$ \\
-2024 Tracker: Change PIN (\textit{con19}) AME & $-7.5$ pp & $0.024$ \\
-2024 Smartphone Only: Bank Wages AME & $-19.3$ pp & $<10^{-9}$ \\
+Age $\ge 40$ ($n=539$): Female & $+15.0$ pp & $0.002$ \\
+Age $\ge 40$ ($n=539$): Wave 2024 & $+4.7$ pp & $0.348$ \\
+No Depth Controls: Bank Wages & $-25.4$ pp & $<10^{-15}$ \\
+No Depth Controls: Cash Wages & $+11.8$ pp & $0.001$ \\
+Carded ($n=1,431$): Female & $+9.8$ pp & $0.002$ \\
+Carded ($n=1,431$): Account Wages & $-18.1$ pp & $<10^{-6}$ \\
+2024 Tracker: Ever sent a message (\textit{con16}) & $-18.5$ pp & $<0.001$ \\
+2024 Tracker: Change phone PIN (\textit{con19}) & $-7.9$ pp & $0.040$ \\
+2024 Smartphone Only: Account Wages & $-21.0$ pp & $<10^{-6}$ \\
 Freq. (\textit{fin25e3}, $n=562$): Female OR & $0.69$ & $0.036$ \\
 Freq. (\textit{fin25e3}, $n=562$): Read SMS OR & $2.15$ & $0.013$ \\
 \bottomrule
@@ -307,84 +325,33 @@ Freq. (\textit{fin25e3}, $n=562$): Read SMS OR & $2.15$ & $0.013$ \\
 \subsection{2024 Connectivity Tracker, Usage Frequency, and Merchant Refusal}
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.84\textwidth]{econ_2024_literacy_and_urban_gap.png}
-\caption{A. 2024 device type, SMS literacy, and solo PIN confidence gaps. B. Adjusted urban digitization ($-9.2$ pp, $p = 0.002$) versus rural stagnation ($+3.7$ pp, not significant).}
+\includegraphics[width=0.90\textwidth]{econ_2024_literacy_and_urban_gap.png}
+\caption{A. 2024 connectivity responses among valid respondents. The phone PIN item applies to respondents with a phone lock. B. Raw and standardized wave contrasts by residence.}
 \label{fig:econ_2024}
 \end{figure*}
-Adding Digital Connectivity Tracker predictors in 2024 ($n = 1,335$) achieves 5$\times$3 CV XGBoost ROC AUC $= 0.8410 \pm 0.020$ (PR AUC $= 0.8676$). Fig.~\ref{fig:econ_2024}A shows stark unadjusted disparities across smartphone access (\textit{con9}: 53.2\% cash reliant versus 85.6\% on basic phones), SMS reading (\textit{con14}: 48.0\% versus 78.5\%), and solo PIN modification (\textit{con19}: 45.9\% versus 71.0\%). In HC1 regressions, sending SMS ($-18.3$ pp, $p < 10^{-4}$; SHAP $= 0.3372$) and solo PIN modification ($-7.5$ pp, $p = 0.024$; SHAP $= 0.1160$) significantly reduce cash reliance. Restricting to smartphone owners ($n = 1,276$) leaves cash reliance at 53.16\% with steady AMEs (bank wages $-19.3$ pp, debit card $-26.6$ pp, female $+7.3$ pp). On digital payment frequency (\textit{fin25e3}, $n = 562$), ordered logit estimates show women pay digitally less often ($\text{OR} = 0.69, p = 0.036$) whereas SMS literate users transact more than twice as frequently ($\text{OR} = 2.15, p = 0.013$). Conversely, stated merchant refusal (\textit{fin25e4} $= 1$, $n = 711$) exhibits no significant variation across gender, education, income, urban location, cash wages, or debit cards ($p \ge 0.07$; age $p = 0.050$), indicating broad supply side cash preference across markets.
+The 2024 tracker analysis uses distinct categories for questionnaire skips, explicit negatives, and unknown responses. Adding tracker items to the core XGBoost predictors increased mean cross-validated AUC from 0.8297 to 0.8361 in development ($n=1,069$). On the 2024 holdout ($n=266$), AUC rose from 0.8219 to 0.8409, with a paired difference of $0.0190$ (approximate 95\% interval $[-0.0038,0.0448]$). The paired changes in average precision, Brier score, and ECE also had intervals spanning zero. These estimates leave the incremental predictive value of the tracker items uncertain.
 
-\section{Policy Counterfactuals \& Design Implications}
-\begin{table}[t]
-\caption{Model Implied Associational Counterfactuals (2024 Cohort)}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{@{} >{\raggedright\arraybackslash}X c r @{}}
-\toprule
-\textbf{Intervention Scenario} & \textbf{Pred. Cash} & \textbf{Shift (pp)} \\
-\midrule
-Baseline Model Prediction (2024) & 55.39\% & 0.00 pp \\
-Aadhaar OTP Onboarding Parity (Card $= 1$) & 46.56\% & $-8.83$ pp \\
-Payroll Digitization (Cash $\rightarrow$ Bank) & 51.44\% & $-3.95$ pp \\
-Combined Onboarding and Payroll Shift & 40.91\% & $-14.48$ pp \\
-\bottomrule
-\end{tabularx}
-\label{tab:counterfactuals}
-\end{table}
+The adjusted skill models use the valid yes/no respondents eligible for each item, with complete adjustment covariates. Findex asks about ever sending a message among respondents who report having read a message, and asks about changing the phone PIN or password without help among respondents with a phone lock \cite{findex2024text,findex2024pin}. The standardized contrasts were $-18.5$ pp for ever sending a message ($n=1,085$, approximate interval $[-28.4,-8.7]$ pp) and $-7.9$ pp for changing the phone PIN without help ($n=1,138$ out of 1,139 eligible, $[-15.3,-0.4]$ pp). These are exploratory associations in separately defined samples. Among 1,276 smartphone users, 53.16\% had $Y=1$.
 
-Evaluating the calibrated ensemble over the 2024 capable cohort ($n = 1,335$; baseline predicted cash reliance $55.39\%$, observed $54.80\%$) yields associational counterfactual benchmarks summarized in Table~\ref{tab:counterfactuals}. Four policy priorities follow from these estimates:
-\begin{enumerate}
-    \item \textbf{Default Cardless Aadhaar Onboarding:} Scaling Aadhaar OTP and biometric UPI registration eliminates debit card setup barriers for the 55.7\% cardless segment and associates with an $8.83$ pp drop in cash reliance.
-    \item \textbf{Bank Payroll Digitization:} Shifting informal salaries onto direct bank deposits and pairing welfare credits with retail acceptance incentives yields a combined $14.48$ pp shift when paired with cardless onboarding.
-    \item \textbf{Aligned GST and Tax Safe Harbors:} Creating a digital turnover GST composition safe harbor calibrated toward Income Tax Section 44AD (INR~3 crore threshold for 95\% digital receipts) mitigates micro merchant fear of Section 63 GST notices triggered via AIS reporting.
-    \item \textbf{PIN Free Low Value Wallets and Voice UX:} Making sub INR~500 transactions default to on device UPI Lite wallets alongside automated 60s failure reversals and vernacular voice guidance directly targets the 44.3\% carded habit segment, low PIN confidence (\textit{con19}), and older or female user gaps.
-\end{enumerate}
+In the separate ordered logit ($n=562$), the estimated cumulative odds ratios for higher in-store digital payment frequency were 0.69 for women and 2.15 for respondents who reported reading text messages. The merchant-reason regression uses 711 respondents with substantive responses and $Y=1$. This selected sample limits inference about merchant acceptance across markets.
 
-\FloatBarrier
+\section{Implications and Limits of the Evidence}
+\textbf{Payment access.} Debit card possession was a strong predictor of digital merchant payment participation. It can reflect broader financial engagement and can enable card payments that count directly toward the outcome. Estimating the effect of cardless UPI onboarding would require linked issuer or app records on route eligibility, registration attempts, registration success, and subsequent UPI merchant use. A phased issuer rollout with credible comparisons or randomized onboarding assistance could test that hypothesis.
+
+\textbf{Wage receipt.} The account-versus-cash contrast describes differences among wage recipients. Employment arrangements, account access, and prior digital payment habits can all affect who receives wages through an account. A randomized or credibly phased payroll rollout linked to subsequent withdrawal and merchant payment records could test whether changing the receipt channel changes spending behavior.
+
+\textbf{Merchant acceptance.} A report that a merchant accepts only cash establishes the customer's stated reason, with merchant motives unobserved. Evidence on tax compliance would require merchant-side records or interviews and an evaluation design that can separate tax exposure from customer demand, connectivity, and settlement conditions.
 
 \section{Limitations}
-First, Global Findex waves form repeated cross sections rather than longitudinal panels; TreeSHAP attributions, AMEs, and policy simulations therefore reflect statistical associations rather than causal treatment effects. Second, linking merchant refusal (\textit{fin25e4}) to AIS and GST compliance rests on institutional analysis consistent with uniform buyer reports rather than paired merchant tax audits. Third, constructs such as habit persistence rely on single survey items rather than multi item psychometric scales.
+The two Findex waves are repeated cross-sections, and eligibility and covariate distributions differ across waves. The pooled outcome aggregates online and in-store payment methods and cannot isolate UPI usage. The inference uses final weights and approximate respondent-level intervals. The reported reasons are single survey responses from a selected group and do not establish why an individual or merchant chose a method.
 
 \section{Conclusion}
-Across pooled World Bank Global Findex India waves ($N = 6,000$; $N_{\text{cap}} = 2,172$), regularized tree ensembles, calibrated stacking models, TreeSHAP interactions, HC1 econometrics, and Yun and Fairlie decompositions explain why 54.80\% of banked, phone owning, internet active Indian adults still pay merchants only in cash. Closing India's gap between 89.0\% account access and 18.3\% digital merchant usage requires removing debit card UPI setup barriers, shifting wage payments into bank channels, easing merchant GST and AIS compliance cliffs, and simplifying authentication and vernacular interfaces for women, rural residents, and older adults.
+Across two Global Findex India releases, 54.80\% of the 2024 analytic cohort had no recorded digital merchant payment on the combined online and in-store indicator. The direct in-store question gave a weighted share of 57.61\% among valid yes/no responses. Debit card possession and wage channels were associated with the composite outcome. These cross-sections provide evidence on payment participation and its correlates.
 
 \section*{Acknowledgment}
 The authors express gratitude to RV College of Engineering (RVCE), Bengaluru, including the Department of Computer Science and Engineering and the Department of Industrial Engineering and Management, for institutional support under the Experiential Learning program, and acknowledge the World Bank Development Research Group for public access to the Global Findex India microdata.
 
 \bibliographystyle{IEEEtran}
-\begin{thebibliography}{00}
-\bibitem{arango2015} C. Arango, K. P. Huynh, and L. Sabetti, ``Consumer payment choice: Merchant card acceptance versus pricing incentives,'' \textit{J. Bank. Finance}, vol. 55, pp. 130--141, 2015.
-\bibitem{ashworth2020} J. Ashworth and C. A. E. Goodhart, ``Coronavirus panic fuels a surge in cash demand,'' \textit{CEPR Discussion Paper}, DP14910, 2020.
-\bibitem{awasthy2022} S. Awasthy, R. Misra, and S. Dhal, ``Cash versus Digital Payment Transactions in India: Decoding the Currency Demand Paradox,'' \textit{Reserve Bank of India Occasional Papers}, vol. 43, no. 2, pp. 1--45, 2022.
-\bibitem{awasthy2025} S. Awasthy and S. K. Seet, ``Impact of UPI on Cash Demand: Evidence from National and Subnational Levels,'' \textit{Reserve Bank of India Bulletin}, p. 79 ff., Sep. 2025.
-\bibitem{baumol1952} W. J. Baumol, ``The Transactions Demand for Cash: An Inventory Theoretic Approach,'' \textit{Q. J. Econ.}, vol. 66, no. 4, pp. 545--556, 1952.
-\bibitem{chen2016} T. Chen and C. Guestrin, ``XGBoost: A Scalable Tree Boosting System,'' in \textit{Proc. ACM SIGKDD}, 2016, pp. 785--794.
-\bibitem{delong1988} E. R. DeLong, D. M. DeLong, and D. L. Clarke-Pearson, ``Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach,'' \textit{Biometrics}, vol. 44, no. 3, pp. 837--845, 1988.
-\bibitem{demirguc2022} A. Demirg{\"u}{\c{c}}-Kunt, L. Klapper, D. Singer, and S. Ansar, \textit{The Global Findex Database 2021: Financial Inclusion, Digital Payments, and Resilience in the Age of COVID-19}, World Bank, 2022.
-\bibitem{duarte2022} A. Duarte, J. Frost, L. Gambacorta, P. Koo Wilkens, and H. S. Shin, ``Central banks, the monetary system and public payment infrastructures: lessons from Brazil's Pix,'' \textit{BIS Bulletin}, no. 52, Mar. 2022.
-\bibitem{dasilva2019} D. D'Silva, Z. Filkov{\'a}, F. Packer, and S. Tiwari, ``The design of digital financial infrastructure: lessons from India,'' \textit{BIS Papers}, no. 106, 2019.
-\bibitem{fairlie2005} R. W. Fairlie, ``An extension of the Blinder-Oaxaca decomposition technique to logit and probit models,'' \textit{J. Econ. Soc. Meas.}, vol. 30, no. 4, pp. 305--316, 2005.
-\bibitem{hernandez2020} E. Hernandez, C. Blackburn, A. Raman, and P. Reynolds, \textit{Agent Network Journeys Toward the Last Mile: A Cross-Country Perspective}, CGAP / World Bank Group, 2020.
-\bibitem{lundberg2020} S. M. Lundberg et al., ``From local explanations to global understanding with explainable AI for trees,'' \textit{Nature Mach. Intell.}, vol. 2, no. 1, pp. 56--67, 2020.
-\bibitem{maehara2024} R. Maehara, L. Benites, A. Talavera, A. Aybar-Flores, and M. Mu{\~n}oz, ``Predicting Financial Inclusion in Peru: Application of Machine Learning Algorithms,'' \textit{J. Risk Financ. Manag.}, vol. 17, no. 1, p. 34, 2024.
-\bibitem{migliore2022} G. Migliore, R. Wagner, F. S. Cechella, and F. Li{\'e}bana-Cabanillas, ``Antecedents to the Adoption of Mobile Payment in China and Italy: an Integration of UTAUT2 and Innovation Resistance Theory,'' \textit{Inf. Syst. Front.}, vol. 24, no. 6, pp. 2099--2122, 2022.
-\bibitem{mukhopadhyay2016} B. Mukhopadhyay, ``Understanding cashless payments in India,'' \textit{Financ. Innov.}, vol. 2, no. 1, p. 27, 2016.
-\bibitem{npci2026} NPCI, \textit{UPI Product Statistics}, National Payments Corporation of India, 2026.
-\bibitem{oliveira2016} T. Oliveira, M. Thomas, G. Baptista, and F. Campos, ``Mobile payment: Understanding the determinants of customer adoption and intention to recommend the technology,'' \textit{Comput. Hum. Behav.}, vol. 61, pp. 404--414, 2016.
-\bibitem{prelec1998} D. Prelec and G. Loewenstein, ``The Red and the Black: Mental Accounting of Savings and Debt,'' \textit{Mark. Sci.}, vol. 17, no. 1, pp. 4--28, 1998.
-\bibitem{rbi2026} Reserve Bank of India, \textit{Annual Report 2025--26}, Reserve Bank of India Publications, 2026.
-\bibitem{samuelson1988} W. Samuelson and R. Zeckhauser, ``Status quo bias in decision making,'' \textit{J. Risk Uncertain.}, vol. 1, no. 1, pp. 7--59, 1988.
-\bibitem{slade2015} E. L. Slade, Y. K. Dwivedi, N. C. Piercy, and M. D. Williams, ``Modeling consumers' adoption intentions of remote mobile payments in the United Kingdom: Extending UTAUT with innovativeness, risk, and trust,'' \textit{Psychol. Mark.}, vol. 32, no. 8, pp. 860--873, 2015.
-\bibitem{soman2001} D. Soman, ``Effects of payment mechanism on spending behavior: The role of rehearsal and immediacy of payments,'' \textit{J. Consum. Res.}, vol. 27, no. 4, pp. 460--474, 2001.
-\bibitem{sutradhar2024} T. K. Sutradhar, ``Status and Determinants of Digital Transactions in India: Findings from the New Global Findex Database,'' \textit{Vidyasagar Univ. J. Econ.}, 2024.
-\bibitem{talwar2020} S. Talwar, A. Dhir, A. Khalil, G. Mohan, and A. K. M. Najmul Islam, ``Point of adoption and beyond. Initial trust and mobile-payment continuation intention,'' \textit{J. Retailing Consum. Serv.}, vol. 55, p. 102086, 2020.
-\bibitem{thaler1999} R. H. Thaler, ``Mental accounting matters,'' \textit{J. Behav. Decis. Making}, vol. 12, no. 3, pp. 183--206, 1999.
-\bibitem{tobin1956} J. Tobin, ``The Interest-Elasticity of Transactions Demand For Cash,'' \textit{Rev. Econ. Stat.}, vol. 38, no. 3, pp. 241--247, 1956.
-\bibitem{venkatesh2003} V. Venkatesh, M. G. Morris, G. B. Davis, and F. D. Davis, ``User acceptance of information technology: Toward a unified view,'' \textit{MIS Q.}, vol. 27, no. 3, pp. 425--478, 2003.
-\bibitem{venkatesh2012} V. Venkatesh, J. Y. Thong, and X. Xu, ``Consumer acceptance and use of information technology: Extending the unified theory of acceptance and use of technology,'' \textit{MIS Q.}, vol. 36, no. 1, pp. 157--178, 2012.
-\bibitem{worldbank2023} World Bank, \textit{G20 Policy Recommendations for Advancing Financial Inclusion and Productivity Gains through Digital Public Infrastructure}, World Bank Group, 2023.
-\bibitem{worldbank2025} L. Klapper, D. Singer, L. Starita, and A. Norris, \textit{The Global Findex Database 2025: Connectivity and Financial Inclusion in the Digital Economy}, World Bank Publications, 2025.
-\bibitem{yun2004} M.-S. Yun, ``Decomposing differences in the first moment,'' \textit{Econ. Lett.}, vol. 82, no. 2, pp. 275--280, 2004.
-\end{thebibliography}
+\bibliography{references}
 
 \end{document}

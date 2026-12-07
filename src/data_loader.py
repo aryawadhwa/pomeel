@@ -4,7 +4,7 @@ STRICT REQUIREMENT: NO SYNTHETIC VALUES, NO DUMMY DATA.
 Loads authentic, official microdata files exclusively.
 Supports both Global Findex 2021 (IND_2021_FINDEX) and the newly released
 Global Findex 2025 / 2024 wave (IND_2024_FINDEX), pooling them into a
-multi-wave longitudinal panel when both are present.
+dataset of repeated cross-sections when both are present.
 """
 
 import os
@@ -23,7 +23,7 @@ def load_findex_data(data_dir: str = 'data/raw') -> pd.DataFrame:
     Loads authentic, official World Bank Global Findex microdata for India.
     Supports both 2021 wave (micro_ind.csv / IND_2021_FINDEX) and 2024/2025 wave
     (Findex_Microdata_2025_updateIndia.csv / IND_2024_FINDEX), combining them
-    into a multi-wave longitudinal panel with survey_wave tags.
+    into a dataset of repeated cross-sections with survey_wave tags.
     """
     os.makedirs(data_dir, exist_ok=True)
     loaded_dfs = []

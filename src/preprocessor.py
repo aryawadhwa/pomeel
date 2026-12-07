@@ -10,6 +10,31 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 
+WAGE_CHANNEL_LABELS = {
+    1: 'Into an account',
+    2: 'Cash only',
+    3: 'Other method',
+    4: 'No wages received',
+    5: 'Unknown or refused',
+}
+
+# Subject names describe the survey items, including what the positive code measures.
+TRACKER_ITEMS = {
+    'con9': 'uses_smartphone',
+    'con14': 'reads_text_messages',
+    'con15': 'reads_latin_script_messages',
+    'con16': 'ever_sent_text_message',
+    'con18': 'has_phone_lock',
+    'con19': 'changes_phone_pin_without_help',
+    'con20': 'phone_use_rules',
+    'con21': 'received_scam_text_or_call',
+    'con24': 'used_internet_past_week',
+    'con26': 'uses_internet_daily',
+    'con27': 'buys_data_package',
+}
+TRACKER_SKILL_ROUTES = {'con15': 'con14', 'con16': 'con14', 'con19': 'con18'}
+
+
 BASELINE_FEATURE_COLS: List[str] = [
     'age',
     'female',
@@ -126,10 +151,15 @@ def harmonize_findex_features(df: pd.DataFrame) -> pd.DataFrame:
         clean_df['wave_2024'] = (clean_df['survey_wave'] == 2024).astype(int)
 
     # Survey sampling weights
-    clean_df['wgt'] = pd.to_numeric(df['wgt'], errors='coerce').fillna(1.0) if 'wgt' in df.columns else 1.0
+    if 'wgt' not in df.columns:
+        raise ValueError('Missing required Findex survey weight: wgt')
+    weights = pd.to_numeric(df['wgt'], errors='coerce')
+    if not (np.isfinite(weights) & (weights > 0)).all():
+        raise ValueError('Findex survey weights must be finite and positive')
+    clean_df['wgt'] = weights
 
     # 1. Core Capability Indicators (Account + Mobile + Internet)
-    clean_df['account'] = _coalesce_flag(df, [('account', lambda s: s == 1), ('fin2', lambda s: s == 1)])
+    clean_df['account'] = _coalesce_flag(df, [('account', lambda s: s == 1)])
     clean_df['mobileowner'] = _coalesce_flag(df, [('mobileowner', lambda s: s == 1), ('con1', lambda s: s == 1)])
     clean_df['internet'] = _coalesce_flag(
         df,
@@ -140,12 +170,14 @@ def harmonize_findex_features(df: pd.DataFrame) -> pd.DataFrame:
         ],
     )
 
-    # 2. Target Variable (Cash-Reliant at In-Store Merchants)
-    clean_df['merchantpay_dig'] = _coalesce_flag(df, [('merchantpay_dig', lambda s: s == 1)])
-    if 'cash_reliant' in df.columns:
-        clean_df['cash_reliant'] = pd.to_numeric(df['cash_reliant'], errors='coerce').fillna(0).astype(int)
-    else:
-        clean_df['cash_reliant'] = (clean_df['merchantpay_dig'] == 0).astype(int)
+    # Released composite indicator covering online and in-store payments.
+    if 'merchantpay_dig' not in df.columns:
+        raise ValueError('Missing required Findex outcome column: merchantpay_dig')
+    merchantpay = pd.to_numeric(df['merchantpay_dig'], errors='coerce')
+    if not merchantpay.isin([0, 1]).all():
+        raise ValueError('merchantpay_dig must contain only the released codes 0 and 1')
+    clean_df['merchantpay_dig'] = merchantpay.astype(int)
+    clean_df['no_digital_merchant_payment'] = 1 - clean_df['merchantpay_dig']
 
     # 3. Socio-Demographics (1=Female, 2=Urban in Findex)
     clean_df['female'] = _coalesce_flag(df, [('female', lambda s: s == 1)])
@@ -163,7 +195,12 @@ def harmonize_findex_features(df: pd.DataFrame) -> pd.DataFrame:
 
     clean_df['emp_in'] = _coalesce_flag(df, [('emp_in', lambda s: s == 1)])
 
-    # 4. Verified Cash-Out Loop & Income Inflow Channels (World Bank Standardized)
+    # 4. Income inflow channels
+    wage_codes = df.get('receive_wages', df.get('wage_channel_code', pd.Series(np.nan, index=df.index)))
+    wage_codes = pd.to_numeric(wage_codes, errors='raise')
+    if not (wage_codes.isna() | wage_codes.isin(WAGE_CHANNEL_LABELS)).all():
+        raise ValueError('Unexpected Findex wage payment channel code')
+    clean_df['wage_channel_code'] = wage_codes.astype('Int64')
     clean_df['wage_cash'] = _coalesce_flag(df, [('wage_cash', lambda s: s == 1), ('receive_wages', lambda s: s == 2)])
     clean_df['wage_bank'] = _coalesce_flag(df, [('wage_bank', lambda s: s == 1), ('receive_wages', lambda s: s == 1)])
     clean_df['gov_cash'] = _coalesce_flag(df, [('gov_cash', lambda s: s == 1), ('receive_transfers', lambda s: s == 2)])
@@ -198,14 +235,63 @@ def harmonize_findex_features(df: pd.DataFrame) -> pd.DataFrame:
 
 def filter_capable_cohort(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Isolates the 'Capable' segment: respondents possessing an active bank account,
-    mobile phone ownership, and internet access.
+    Selects respondents meeting the account, phone, and internet indicators.
     """
     df_clean = harmonize_findex_features(df)
     condition = (df_clean['account'] == 1) & (df_clean['mobileowner'] == 1) & (df_clean['internet'] == 1)
-    capable_df = df_clean[condition].copy()
-    capable_df['cash_reliant'] = (capable_df['merchantpay_dig'] == 0).astype(int)
-    return capable_df
+    return df_clean[condition].copy()
+
+
+def tracker_response_states(raw_2024_cohort: pd.DataFrame) -> pd.DataFrame:
+    """Keep explicit negatives, routed skips, unknowns, and missing answers distinct."""
+    states = pd.DataFrame(index=raw_2024_cohort.index)
+    for item, feature in TRACKER_ITEMS.items():
+        codes = raw_2024_cohort[item]
+        rules = {1: 'yes', 2: 'no', 8: 'unknown', 9: 'refused'}
+        if item == 'con24':
+            rules[3] = 'unlabeled'
+        if item == 'con26':
+            rules.update({3: 'no', 4: 'no', 7: 'no'})
+        if not (codes.isna() | codes.isin(rules)).all():
+            raise ValueError(f'Unexpected Findex response code for {item}')
+
+        response = codes.map(rules).fillna('missing')
+        if item in TRACKER_SKILL_ROUTES:
+            parent = raw_2024_cohort[TRACKER_SKILL_ROUTES[item]]
+            if (codes.notna() & ~parent.eq(1).fillna(False)).any():
+                raise ValueError(f'Observed response outside the Findex route for {item}')
+            response = response.mask(codes.isna() & parent.isin([2, 8, 9]), 'not_asked')
+        if item in ('con26', 'con27'):
+            response = response.mask(codes.isna() & raw_2024_cohort['internet_use'].ne(1), 'not_asked')
+        states[feature] = response
+    return states
+
+
+def audit_2024_merchant_payment_outcomes(raw_capable_df: pd.DataFrame) -> pd.DataFrame:
+    """Cross-tabulate the released composite and direct in-store response."""
+    responses = raw_capable_df.loc[raw_capable_df['survey_wave'] == 2024].copy()
+    if responses.empty:
+        raise ValueError('The in-store outcome audit requires 2024 cohort records')
+
+    in_store = responses['fin25e2']
+    in_store_labels = {
+        1: 'Yes',
+        2: 'No',
+        3: "Don't know",
+        4: 'Refused',
+    }
+    if not (in_store.isna() | in_store.isin(in_store_labels)).all():
+        raise ValueError('Unexpected fin25e2 response code in the 2024 cohort')
+    responses['in_store_response'] = in_store.map(in_store_labels).fillna('Not asked / missing')
+    response_order = [*in_store_labels.values(), 'Not asked / missing']
+    outcome_cells = pd.MultiIndex.from_product(
+        [[0, 1], response_order], names=['merchantpay_dig', 'in_store_response'],
+    )
+    audit = responses.groupby(['merchantpay_dig', 'in_store_response']).agg(
+        unweighted_n=('wgt', 'size'), weight_sum=('wgt', 'sum'),
+    ).reindex(outcome_cells, fill_value=0).reset_index()
+    audit['weighted_share_of_cohort'] = audit['weight_sum'] / audit['weight_sum'].sum()
+    return audit
 
 
 def prepare_features_and_targets(
@@ -226,7 +312,7 @@ def prepare_features_and_targets(
         df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
 
     X = df[feature_cols].copy()
-    y = df['cash_reliant'].values
+    y = df['no_digital_merchant_payment'].values
     weights = df['wgt'].values if 'wgt' in df.columns else np.ones(len(df))
 
     indices = np.arange(len(df))
@@ -247,6 +333,8 @@ def prepare_features_and_targets(
         'y_test': y[test_idx],
         'w_train': weights[train_idx],
         'w_test': weights[test_idx],
+        'train_positions': train_idx,
+        'test_positions': test_idx,
         'feature_names': feature_cols,
         'baseline_features': list(BASELINE_FEATURE_COLS),
         'raw_main_features': list(RAW_MAIN_EFFECTS_COLS),
