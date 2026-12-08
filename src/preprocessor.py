@@ -127,6 +127,31 @@ def _coalesce_flag(df: pd.DataFrame, checks: list) -> pd.Series:
     return mask.astype(int)
 
 
+def _coded_response(codes: pd.Series, valid: dict, item: str) -> pd.Series:
+    codes = pd.to_numeric(codes, errors='raise')
+    if not (codes.isna() | codes.isin(valid)).all():
+        raise ValueError(f'Unexpected Findex response code for {item}')
+    return codes.map(valid).fillna('missing')
+
+
+def core_response_audit(raw_cohort: pd.DataFrame) -> pd.DataFrame:
+    """Publish aggregate raw-code counts without conflating skips, blanks, or negatives."""
+    rows = []
+    columns = ('educ', 'fin2', 'fin17a', 'fin24', 'fin24a',
+               'receive_wages', 'receive_transfers', 'receive_agriculture')
+    for wave, group in raw_cohort.groupby('survey_wave'):
+        for item in columns:
+            counts = group.assign(Raw_Code=group[item].astype('Int64').astype('string').fillna('blank'))
+            for code, subset in counts.groupby('Raw_Code', sort=True):
+                rows.append((wave, item, code, len(subset), subset['wgt'].sum() / group['wgt'].sum()))
+    return pd.DataFrame(rows, columns=['Survey_Wave', 'Item', 'Raw_Code', 'N', 'Weighted_Share'])
+
+
+def has_core_model_responses(df: pd.DataFrame) -> pd.Series:
+    """The main estimators require reported education and debit-card status."""
+    return df[['educ', 'has_debit_card']].notna().all(axis=1)
+
+
 def harmonize_findex_features(df: pd.DataFrame) -> pd.DataFrame:
     """
     Harmonizes raw World Bank Findex question codes (2021 & 2024) to strictly
@@ -182,7 +207,11 @@ def harmonize_findex_features(df: pd.DataFrame) -> pd.DataFrame:
     # 3. Socio-Demographics (1=Female, 2=Urban in Findex)
     clean_df['female'] = _coalesce_flag(df, [('female', lambda s: s == 1)])
     clean_df['age'] = pd.to_numeric(df['age'], errors='coerce').fillna(35.0).clip(15, 90) if 'age' in df.columns else 35.0
-    clean_df['educ'] = pd.to_numeric(df['educ'], errors='coerce').fillna(2).clip(1, 3).astype(int) if 'educ' in df.columns else 2
+    education = pd.to_numeric(df['educ'], errors='raise')
+    clean_df['education_response'] = df['education_response'] if 'education_response' in df else _coded_response(
+        education, {1: 'reported', 2: 'reported', 3: 'reported', 4: 'unknown', 5: 'refused'}, 'educ',
+    )
+    clean_df['educ'] = education.where(education.isin([1, 2, 3]))
     clean_df['inc_q'] = pd.to_numeric(df['inc_q'], errors='coerce').fillna(3).clip(1, 5).astype(int) if 'inc_q' in df.columns else 3
 
     if 'is_urban' in df.columns:
@@ -208,7 +237,14 @@ def harmonize_findex_features(df: pd.DataFrame) -> pd.DataFrame:
     clean_df['ag_cash'] = _coalesce_flag(df, [('ag_cash', lambda s: s == 1), ('receive_agriculture', lambda s: s == 2)])
 
     # 5. Upstream Structural Financial Instruments & Resilience
-    clean_df['has_debit_card'] = _coalesce_flag(df, [('has_debit_card', lambda s: s == 1), ('fin2', lambda s: s == 1)])
+    if 'fin2' in df:
+        card_response = _coded_response(df['fin2'], {1: 'yes', 2: 'no', 3: 'unknown', 4: 'refused'}, 'fin2')
+    else:
+        card_response = df['debit_card_response'] if 'debit_card_response' in df else _coded_response(
+            df['has_debit_card'], {1: 'yes', 0: 'no'}, 'has_debit_card',
+        )
+    clean_df['debit_card_response'] = card_response
+    clean_df['has_debit_card'] = card_response.map({'yes': 1, 'no': 0})
     clean_df['saved_formal'] = _coalesce_flag(df, [('saved_formal', lambda s: s == 1), ('fin17a', lambda s: s == 1)])
     clean_df['saved_any'] = _coalesce_flag(df, [('saved_any', lambda s: s == 1), ('saved', lambda s: s == 1)])
     clean_df['borrowed_any'] = _coalesce_flag(df, [('borrowed_any', lambda s: s == 1), ('borrowed', lambda s: s == 1)])
@@ -300,16 +336,14 @@ def prepare_features_and_targets(
     random_state: int = 42,
 ) -> Dict[str, Any]:
     """
-    Extracts strictly leak-free feature matrices (both baseline & enhanced),
-    target vector, and survey sampling weights with stratified train/test split.
+    Keep the original stratified split and filter incomplete responses within it.
+
+    Positions refer to the full capability cohort, including the excluded rows.
+    The full predictors record missing values, while fit and evaluation matrices
+    require reported education and debit-card status.
     """
     df = harmonize_findex_features(df)
     feature_cols = list(ENHANCED_FEATURE_COLS)
-
-    for col in feature_cols:
-        if col not in df.columns:
-            df[col] = 0
-        df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
 
     X = df[feature_cols].copy()
     y = df['no_digital_merchant_payment'].values
@@ -322,6 +356,8 @@ def prepare_features_and_targets(
         random_state=random_state,
         stratify=y,
     )
+    eligible = has_core_model_responses(df).to_numpy()
+    train_idx, test_idx = train_idx[eligible[train_idx]], test_idx[eligible[test_idx]]
 
     return {
         'X_full': X.reset_index(drop=True),

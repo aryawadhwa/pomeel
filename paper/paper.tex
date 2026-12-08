@@ -49,7 +49,7 @@ vivekanands@rvce.edu.in}}
 \maketitle
 
 \begin{abstract}
-We analyze digital merchant payment participation in two Global Findex India cross-sections (2021 and 2024, $N = 6,000$). Among the 2,172 adults meeting the survey's account, phone, and internet criteria, 55.7\% had no recorded digital merchant payment in the past year (unweighted). The weighted shares were 60.57\% in 2021 and 54.80\% in 2024. The composite includes online and in-store payments. Using the direct 2024 in-store item, 57.61\% of respondents with a valid yes/no answer reported no in-store digital payment. We compare weighted classifiers, examine transfer across survey waves, and describe associations with account features, income channels, and demographic characteristics. In the primary forward evaluation from 2021 to 2024, weighted ROC AUC was 0.8077 for XGBoost and 0.8083 for linear logistic regression.
+We analyze digital merchant payment participation in two Global Findex India cross-sections (2021 and 2024, $N = 6,000$). Among the 2,172 adults meeting the survey's account, phone, and internet criteria, 55.7\% had no recorded digital merchant payment in the past year (unweighted). The weighted shares were 60.57\% in 2021 and 54.80\% in 2024. The composite includes online and in-store payments. Using the direct 2024 in-store item, 57.61\% of respondents with a valid yes/no answer reported no in-store digital payment. We compare weighted classifiers, examine transfer across survey waves, and describe associations with account features, income channels, and demographic characteristics. In the primary forward evaluation from 2021 to 2024, weighted ROC AUC was 0.8088 for XGBoost and 0.8082 for linear logistic regression.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -127,6 +127,8 @@ The account indicator is the released \textit{account} composite, which covers f
 
 For 2024, we check the direct in-store digital payment question (\textit{fin25e2}) separately \cite{findex2024instore}. Among 1,335 cohort members, 564 answered yes, 762 answered no, one answered don't know, and eight had no recorded response. Of the 614 respondents with a positive composite indicator, 50 reported no in-store digital payment. The survey-weighted no share among the 1,326 valid yes/no responses was 57.61\%. This estimate refers to in-store digital payment participation in 2024.
 
+Prevalence uses all 2,172 cohort members. Models require a reported education level and an explicit yes or no on debit-card possession. One 2021 respondent refused the education item and four gave a don't-know or refused debit-card response. These five distinct respondents had $Y=1$. We preserve their response states in preprocessing and exclude them from model fitting and evaluation. All 1,335 respondents in the 2024 cohort meet the two response requirements. The repository reports raw-code counts and weighted shares by wave for selected predictors. The other financial and receipt flags indicate a recorded affirmative response or channel. A zero on those flags can also reflect a skip or an uncertain response.
+
 Figures labeled ``cash reliance'' use the composite $Y_i$ outcome. The in-store reasons and frequency analyses use their own survey questions.
 
 \begin{table}[t]
@@ -165,7 +167,7 @@ To prevent leakage from simultaneous digital behavior, utility payment indicator
 \end{itemize}
 
 \subsection{Predictive Modeling, Calibration, and Explanations}
-We compare survey-weighted linear logit, spline logit with categorical education and income, regularized XGBoost \cite{chen2016}, LightGBM, and a calibrated stack of spline logit, XGBoost, LightGBM, and ExtraTrees. Simple comparators use training prevalence alone, debit-card status alone, demographics plus debit-card status, or additive spline logit on the main effects. A wave-only logit is included in pooled evaluation. The pipeline fixes specifications before fitting. The pooled split contains 1,737 development and 435 holdout respondents. All model and ablation comparisons use the same 15 development folds, with five folds repeated three times and stratified by survey wave and outcome. Scaling, spline construction, stacking, and calibration are fitted inside each training partition. Thresholded scores use 0.50.
+We compare survey-weighted linear logit, spline logit with categorical education and income, regularized XGBoost \cite{chen2016}, LightGBM, and a calibrated stack of spline logit, XGBoost, LightGBM, and ExtraTrees. Simple comparators use training prevalence alone, debit-card status alone, demographics plus debit-card status, or additive spline logit on the main effects. A wave-only logit is included in pooled evaluation. The pipeline fixes specifications before fitting. We retain the original pooled split assignments and exclude the five incomplete-response records within their assigned partitions, yielding 1,734 development and 433 holdout respondents. All model and ablation comparisons use the same 15 development folds, with five folds repeated three times and stratified by survey wave and outcome. Scaling, spline construction, stacking, and calibration are fitted inside each training partition. Thresholded scores use 0.50.
 
 The primary temporal evaluation fits models on the 2021 development respondents and evaluates the full 2024 cohort. The reverse-wave diagnostic matches the forward training size by subsampling the 2024 development respondents while preserving their outcome proportions. It evaluates the full 2021 cohort. Temporal models exclude wave indicators and their interactions. Pooled and temporal estimates describe separate prediction tasks whose evaluation samples can overlap. The present benchmark reuses public data and specifications that were examined during earlier development, so the estimates are retrospective.
 
@@ -180,7 +182,7 @@ The public files contain final weights and lack primary sampling unit, sampling-
 
 For each comparison, the logit decomposition \cite{fairlie2005,yun2004} computes the difference in weighted mean predicted probabilities between the two observed covariate distributions under a common reference model. This is the composition component. Subtracting it from the observed rate gap gives the model residual. The main reference pools the two groups without a group indicator. We also fit a separate reference in each group and apply each reference to both groups. The models use the core logit covariates, omitting emergency-funds availability because all five 2024 respondents coded as lacking it had $Y=1$. The gender comparison replaces the gender indicator with a wave indicator. We use 1,000 respondent-level bootstrap draws within comparison group and survey wave, retain the original weights, and refit all three references on the same draws. The percentile intervals are approximate and pointwise. All components are descriptive and depend on the model and the measured covariates.
 
-The wage analysis retains the released categories for payments into an account, cash only, other methods, no wage receipt, and unknown or refused responses \cite{findex2021codebook,findex2024wages}. Full-cohort regressions with both wage indicators model wage channel as a categorical predictor, with no wages received as the reference level and separate indicators for account, cash-only, and other methods. These models exclude unknown or missing wage channels. The direct contrast restricts the sample to respondents in the account and cash-only categories. It standardizes over age, gender, education, income quintile, residence, and workforce participation, with a wave indicator in the pooled model. The survey records the receipt channel and lacks linked deposit and withdrawal timing.
+The wage analysis retains the released categories for payments into an account, cash only, other methods, no wage receipt, and unknown or refused responses \cite{findex2021codebook,findex2024wages}. Regressions on the model-eligible cohort with both wage indicators model wage channel as a categorical predictor, with no wages received as the reference level and separate indicators for account, cash-only, and other methods. These models exclude unknown or missing wage channels. The direct contrast restricts the sample to respondents in the account and cash-only categories. It standardizes over age, gender, education, income quintile, residence, and workforce participation, with a wave indicator in the pooled model. The survey records the receipt channel and lacks linked deposit and withdrawal timing.
 
 \begin{table*}[t]
 \caption{Weighted Forward Transfer, Development Cross-Validation, and Holdout Results}
@@ -191,32 +193,32 @@ The wage analysis retains the released categories for payments into an account, 
 \toprule
 \textbf{Evaluation and model} & \textbf{ROC AUC} & \textbf{Average precision} & \textbf{Brier score} & \textbf{Weighted ECE} \\
 \midrule
-\multicolumn{5}{@{}l}{\textit{A. Forward transfer (668 train, 1,335 test)}} \\
-Prevalence only & 0.5000 & 0.5480 & 0.2516 & 0.0625 \\
-Debit card only & 0.7051 & 0.7059 & 0.2042 & 0.0341 \\
-Demographics and debit card & 0.7781 & 0.8055 & 0.1958 & 0.0774 \\
-Additive spline logit & 0.8083 & 0.8448 & 0.1860 & 0.0895 \\
-Plain Linear Logit & 0.8083 & 0.8432 & 0.1871 & 0.0961 \\
-Spline + OneHot Logit & 0.8082 & 0.8439 & 0.1862 & 0.0895 \\
-Regularized XGBoost & 0.8077 & 0.8343 & 0.1818 & 0.0619 \\
-Regularized LightGBM & 0.8121 & 0.8400 & 0.1799 & 0.0597 \\
-Stacked + Platt Cal & 0.8119 & 0.8410 & 0.1814 & 0.0746 \\
+\multicolumn{5}{@{}l}{\textit{A. Forward transfer (665 train, 1,335 test)}} \\
+Prevalence only & 0.5000 & 0.5480 & 0.2512 & 0.0595 \\
+Debit card only & 0.7051 & 0.7059 & 0.2041 & 0.0337 \\
+Demographics and debit card & 0.7780 & 0.8055 & 0.1959 & 0.0779 \\
+Additive spline logit & 0.8082 & 0.8448 & 0.1858 & 0.0887 \\
+Plain Linear Logit & 0.8082 & 0.8432 & 0.1869 & 0.0947 \\
+Spline + OneHot Logit & 0.8081 & 0.8439 & 0.1861 & 0.0863 \\
+Regularized XGBoost & 0.8088 & 0.8357 & 0.1813 & 0.0589 \\
+Regularized LightGBM & 0.8124 & 0.8412 & 0.1798 & 0.0591 \\
+Stacked + Platt Cal & 0.8123 & 0.8411 & 0.1813 & 0.0722 \\
 \midrule
-\multicolumn{5}{@{}l}{\textit{B. Development 5x3 cross-validation (1,737 respondents)}} \\
-Baseline XGBoost (9 Core Vars) & 0.7374 & 0.7997 & 0.2044 & 0.0614 \\
-Ablation XGBoost (No Debit Card) & 0.7946 & 0.8415 & 0.1821 & 0.0691 \\
-Plain Linear Logit (Enhanced) & 0.8492 & 0.8870 & 0.1558 & 0.0643 \\
-Spline + OneHot Logit (Enhanced) & 0.8503 & 0.8866 & 0.1550 & 0.0606 \\
-Regularized XGBoost (Enhanced) & 0.8496 & 0.8885 & 0.1561 & 0.0616 \\
-Regularized LightGBM (Enhanced) & 0.8468 & 0.8857 & 0.1576 & 0.0623 \\
-Stacked Ensemble + Platt Cal & 0.8513 & 0.8882 & 0.1560 & 0.0648 \\
+\multicolumn{5}{@{}l}{\textit{B. Development 5x3 cross-validation (1,734 respondents)}} \\
+Baseline XGBoost (9 Core Vars) & 0.7370 & 0.7972 & 0.2044 & 0.0630 \\
+Ablation XGBoost (No Debit Card) & 0.7947 & 0.8403 & 0.1822 & 0.0681 \\
+Plain Linear Logit (Enhanced) & 0.8477 & 0.8862 & 0.1570 & 0.0636 \\
+Spline + OneHot Logit (Enhanced) & 0.8496 & 0.8872 & 0.1557 & 0.0642 \\
+Regularized XGBoost (Enhanced) & 0.8490 & 0.8882 & 0.1569 & 0.0605 \\
+Regularized LightGBM (Enhanced) & 0.8450 & 0.8856 & 0.1588 & 0.0671 \\
+Stacked Ensemble + Platt Cal & 0.8503 & 0.8886 & 0.1570 & 0.0674 \\
 \midrule
-\multicolumn{5}{@{}l}{\textit{C. Pooled holdout (435 respondents)}} \\
-Plain Linear Logit & 0.8359 & 0.8580 & 0.1643 & 0.0403 \\
-Spline-Logit (Baseline+) & 0.8362 & 0.8587 & 0.1641 & 0.0452 \\
-XGBoost (Reg+FE) & 0.8409 & 0.8622 & 0.1610 & 0.0532 \\
-LightGBM (Reg+FE) & 0.8374 & 0.8503 & 0.1627 & 0.0568 \\
-Stacked + Platt Cal & 0.8426 & 0.8594 & 0.1605 & 0.0599 \\
+\multicolumn{5}{@{}l}{\textit{C. Pooled holdout (433 respondents)}} \\
+Plain Linear Logit & 0.8347 & 0.8562 & 0.1650 & 0.0343 \\
+Spline-Logit (Baseline+) & 0.8345 & 0.8558 & 0.1649 & 0.0534 \\
+XGBoost (Reg+FE) & 0.8394 & 0.8582 & 0.1618 & 0.0479 \\
+LightGBM (Reg+FE) & 0.8380 & 0.8492 & 0.1627 & 0.0559 \\
+Stacked + Platt Cal & 0.8421 & 0.8577 & 0.1609 & 0.0572 \\
 \bottomrule
 \end{tabularx}
 \label{tab:ml_perf}
@@ -225,28 +227,28 @@ Stacked + Platt Cal & 0.8426 & 0.8594 & 0.1605 & 0.0599 \\
 \section{Empirical Results}
 
 \subsection{Forward Transfer and Pooled Evaluation}
-In forward transfer from 2021 to 2024, weighted ROC AUC was 0.8077 for XGBoost and 0.8083 for linear logit. The paired AUC difference was $-0.0007$ (approximate 95\% interval $[-0.0089,0.0077]$). LightGBM had the highest forward AUC point estimate (0.8121), with a difference of $0.0038$ against linear logit ($[-0.0052,0.0128]$). LightGBM also had a lower weighted Brier score (0.1799 versus 0.1871, paired difference $-0.0071$, interval $[-0.0127,-0.0016]$). XGBoost's forward average precision was 0.8343 versus 0.8432 for linear logit. These comparisons offer little evidence of an AUC advantage in the primary direction. The reverse diagnostic uses the earlier wave as the target.
+In forward transfer from 2021 to 2024, weighted ROC AUC was 0.8088 for XGBoost and 0.8082 for linear logit. The paired AUC difference was $0.0007$ (approximate 95\% interval $[-0.0074,0.0083]$). LightGBM had a forward AUC of 0.8124, with a difference of $0.0042$ against linear logit ($[-0.0049,0.0130]$). Its weighted Brier score was 0.1798 versus 0.1869 for linear logit (paired difference $-0.0071$, interval $[-0.0125,-0.0016]$). XGBoost's forward average precision was 0.8357 versus 0.8432 for linear logit. The AUC intervals leave an advantage over linear logit uncertain. The reverse diagnostic uses the earlier wave as the target.
 
-In forward transfer, debit-card status alone yielded AUC 0.7051 and adding demographics raised AUC to 0.7781. The additive spline logit without engineered interactions reached AUC 0.8083 and average precision 0.8448.
+In forward transfer, debit-card status alone yielded AUC 0.7051 and adding demographics raised AUC to 0.7780. The additive spline logit without engineered interactions reached AUC 0.8082 and average precision 0.8448.
 
-On the shared development folds, XGBoost AUC increased from 0.7242 for the demographic block to 0.7606 with income channels, 0.7949 with financial depth, and 0.8496 with the complete predictors. The additive spline logit scored 0.8494 in development and 0.8358 on the pooled holdout. On that holdout, the calibrated stack scored 0.8426 versus 0.8359 for linear logit (paired difference $0.0067$, interval $[-0.0070,0.0199]$). Holdout ECE was 0.0403 for linear logit and 0.0156 for the constant-prevalence baseline, whose AUC was 0.5000. The stack's subgroup holdout AUCs were 0.8747 for women, 0.8257 for men, and 0.7606 for respondents aged 40 or more ($n=100$). These subgroup estimates are descriptive.
+On the shared development folds, XGBoost AUC increased from 0.7252 for the demographic block to 0.7622 with income channels, 0.7959 with financial depth, and 0.8490 with the complete predictors. The additive spline logit scored 0.8486 in development and 0.8347 on the pooled holdout. On that holdout, the calibrated stack scored 0.8421 versus 0.8347 for linear logit (paired difference $0.0074$, interval $[-0.0049,0.0218]$). Holdout ECE was 0.0343 for linear logit and 0.0164 for the constant-prevalence baseline, whose AUC was 0.5000. The stack's subgroup holdout AUCs were 0.8732 for women, 0.8257 for men, and 0.7615 for respondents aged 40 or more ($n=99$). These subgroup estimates are descriptive.
 
 \subsection{TreeSHAP Attributions, Interactions, and Calibration}
-Fig.~\ref{fig:shap_global} summarizes the unweighted mean absolute TreeSHAP values for the 435 pooled holdout respondents. These values describe attributions on the fitted XGBoost model's log-odds scale. Debit card possession ranked first ($0.9330$), followed by the education--income interaction ($0.3320$), borrowing ($0.3169$), and saving ($0.2843$). The largest pairwise attribution magnitudes involving debit card possession were with saving ($0.158$), the education--income interaction ($0.141$), and borrowing ($0.072$). The absolute magnitudes summarize model interactions and leave their direction unspecified. The reliability curves in Fig.~\ref{fig:shap_inter_cal}B compare weighted mean predicted and observed probabilities across quantile bins.
+Fig.~\ref{fig:shap_global} summarizes the unweighted mean absolute TreeSHAP values for the 433 pooled holdout respondents. These values describe attributions on the fitted XGBoost model's log-odds scale. Debit card possession ranked first ($0.9294$). The education--income interaction, borrowing, and saving had mean absolute attributions of $0.3246$, $0.3250$, and $0.2984$. The pairwise attribution magnitudes involving debit card possession were $0.162$ with saving, $0.139$ with the education--income interaction, and $0.074$ with borrowing. The absolute magnitudes summarize model interactions and leave their direction unspecified. The reliability curves in Fig.~\ref{fig:shap_inter_cal}B compare weighted mean predicted and observed probabilities across quantile bins.
 
-Table~\ref{tab:shap_or} reports adjusted odds ratios from a separate weighted logit fitted on the pooled development sample. Debit card possession had an odds ratio of 0.12 (approximate 95\% interval 0.08--0.17). The female indicator's odds ratio of 1.95 (1.21--3.12) applies to the 2021 reference wave because the logit includes a gender-by-wave interaction. The urban-by-wave term is a ratio of conditional odds ratios. These are adjusted associations.
+Table~\ref{tab:shap_or} reports adjusted odds ratios from a separate weighted logit fitted on the pooled development sample. Debit card possession had an odds ratio of 0.12 (approximate 95\% interval 0.08--0.18). The female indicator's odds ratio of 1.97 (1.23--3.16) applies to the 2021 reference wave because the logit includes a gender-by-wave interaction. The urban-by-wave term is a ratio of conditional odds ratios. These are adjusted associations.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.98\columnwidth]{shap_global_importance.png}
-\caption{Top 15 predictors ranked by mean absolute TreeSHAP for the pooled XGBoost model on the 435 holdout respondents.}
+\caption{Top 15 predictors ranked by mean absolute TreeSHAP for the pooled XGBoost model on the 433 holdout respondents.}
 \label{fig:shap_global}
 \end{figure}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.90\textwidth]{shap_interactions_and_calibration.png}
-\caption{A. Pairwise TreeSHAP interaction magnitudes for pooled XGBoost on the holdout. B. Weighted holdout reliability curves for selected models across quantile bins ($n = 435$).}
+\caption{A. Pairwise TreeSHAP interaction magnitudes for pooled XGBoost on the holdout. B. Weighted holdout reliability curves for selected models across quantile bins ($n = 433$).}
 \label{fig:shap_inter_cal}
 \end{figure*}
 
@@ -259,18 +261,18 @@ Table~\ref{tab:shap_or} reports adjusted odds ratios from a separate weighted lo
 \toprule
 \textbf{Rank} & \textbf{Predictor} & \textbf{Mean $|$SHAP$|$} & \textbf{OR [95\% CI]} \\
 \midrule
-1 & Owns Debit Card (\textit{fin2}) & 0.9330 & 0.12 [0.08, 0.17] \\
-2 & Education $\times$ Income & 0.3320 & -- \\
-3 & Any Borrowing & 0.3169 & 0.39 [0.28, 0.53] \\
-4 & Any Saving & 0.2843 & 0.42 [0.28, 0.63] \\
-5 & Bank Inflow Count & 0.1796 & -- \\
-6 & Bank Wages & 0.1745 & 0.42 [0.29, 0.62] \\
-7 & Female Gender & 0.1455 & 1.95 [1.21, 3.12] \\
-8 & Education Level & 0.1375 & 0.50 [0.40, 0.64] \\
-9 & Income Quintile & 0.1305 & 0.75 [0.66, 0.86] \\
-10 & Cash Inflow Count & 0.1067 & -- \\
-11 & Low Emergency Difficulty & 0.1028 & 0.67 [0.49, 0.92] \\
-12 & Wave 2024 $\times$ Urban & 0.0852 & 0.42 [0.23, 0.75] \\
+1 & Owns Debit Card (\textit{fin2}) & 0.9294 & 0.12 [0.08, 0.18] \\
+2 & Any Borrowing & 0.3250 & 0.39 [0.28, 0.53] \\
+3 & Education $\times$ Income & 0.3246 & -- \\
+4 & Any Saving & 0.2984 & 0.41 [0.27, 0.62] \\
+5 & Bank Wages & 0.1970 & 0.42 [0.29, 0.62] \\
+6 & Bank Inflow Count & 0.1529 & -- \\
+7 & Female Gender & 0.1519 & 1.97 [1.23, 3.16] \\
+8 & Income Quintile & 0.1446 & 0.75 [0.66, 0.86] \\
+9 & Education Level & 0.1395 & 0.51 [0.40, 0.64] \\
+10 & Low Emergency Difficulty & 0.1082 & 0.67 [0.48, 0.92] \\
+11 & Cash Inflow Count & 0.1075 & -- \\
+12 & Wave 2024 $\times$ Urban & 0.0779 & 0.41 [0.23, 0.74] \\
 \bottomrule
 \end{tabularx}
 \label{tab:shap_or}
@@ -279,11 +281,11 @@ Table~\ref{tab:shap_or} reports adjusted odds ratios from a separate weighted lo
 \subsection{Econometric AMEs, Gap Decomposition, and Robustness}
 The weighted prevalence of $Y=1$ was 60.57\% in 2021 (approximate 95\% interval 56.66--64.47\%) and 54.80\% in 2024 (51.62--57.98\%). The difference was $-5.76$ pp with an approximate interval of $[-10.80,-0.73]$ pp. Doubling the respondent-level variance gives $[-12.88,1.36]$ pp. The weight-only Kish effective sample sizes were 587 and 937. These estimates compare wave-specific cohorts. Fig.~\ref{fig:econ_ames} shows probability contrasts by wave, and Table~\ref{tab:econ_audit} summarizes selected estimates.
 \begin{enumerate}
-    \item \textbf{Account versus cash wage receipt.} Among 789 recipients paid into an account or only in cash, 27.7\% of account recipients and 74.6\% of cash-only recipients had $Y=1$ (weighted). The pooled standardized account-minus-cash contrast was $-39.1$ pp (approximate 95\% interval $[-47.2,-31.0]$ pp). The wave-specific contrasts were $-23.2$ pp in 2021 ($n=224$) and $-45.3$ pp in 2024 ($n=565$). The full-cohort wage indicators in Fig.~\ref{fig:econ_ames} each compare one channel with the no-wage reference category.
-    \item \textbf{Residence.} Separate within-residence models gave 2024 wave contrasts of $-9.8$ pp in the urban sample and $+3.2$ pp in the rural sample. These models standardize to their own samples.
-    \item \textbf{Age and specification sensitivity.} At age 40, the estimated change in the annual log-odds slope was $-0.0087$ (approximate 95\% interval $[-0.0573,0.0399]$). The standardized 2024 wave contrast was $+4.7$ pp for adults aged 40 or more and $-7.5$ pp for younger adults. The approximate interval for the older group was $[-5.1,14.4]$ pp. Omitting debit card, saving, and borrowing yielded contrasts of $-25.4$ pp for bank wages and $+11.8$ pp for cash wages.
-    \item \textbf{Debit card access.} Debit card possession had a standardized contrast of $-39.4$ pp in 2021 and $-30.3$ pp in 2024 (approximate 2024 interval $[-37.1,-23.5]$ pp). Of the 1,210 respondents with $Y=1$, 549 held a debit card. Within the 1,435 cardholders, the weighted prevalence was 39.4\%, and the standardized contrast for bank wages was $-18.1$ pp.
-    \item \textbf{Gap decomposition.} For the $5.76$ pp gap (2021 minus 2024), the pooled reference gives a composition component of $2.88$ pp (approximate 95\% interval $[-0.47,6.93]$) and a residual of $2.89$ pp ($[-0.94,6.47]$). Across references, the composition estimate ranges from $0.80$ to $4.65$ pp, and its interval spans zero for each reference. For the $14.87$ pp gap (women minus men), the pooled estimates are $7.74$ pp for composition ($[4.41,11.23]$) and $7.13$ pp for the residual ($[3.42,10.82]$). The gender composition estimates range from $3.30$ to $8.02$ pp, with an interval spanning zero when the reference is fitted on women only. Fig.~\ref{fig:econ_decomp} shows the pooled estimates.
+    \item \textbf{Account versus cash wage receipt.} Among 789 recipients paid into an account or only in cash, 27.7\% of account recipients and 74.6\% of cash-only recipients had $Y=1$ (weighted). The pooled standardized account-minus-cash contrast was $-39.1$ pp (approximate 95\% interval $[-47.2,-31.0]$ pp). The wave-specific contrasts were $-23.2$ pp in 2021 ($n=224$) and $-45.3$ pp in 2024 ($n=565$). The wage indicators in Fig.~\ref{fig:econ_ames} each compare one channel with the no-wage reference category.
+    \item \textbf{Residence.} Separate within-residence models gave 2024 wave contrasts of $-9.8$ pp in the urban sample and $+3.6$ pp in the rural sample. These models standardize to their own samples.
+    \item \textbf{Age and specification sensitivity.} At age 40, the estimated change in the annual log-odds slope was $-0.0081$ (approximate 95\% interval $[-0.0568,0.0405]$). The standardized 2024 wave contrast was $+4.7$ pp for adults aged 40 or more and $-7.4$ pp for younger adults. The approximate interval for the older group was $[-5.1,14.4]$ pp. Omitting debit card, saving, and borrowing yielded contrasts of $-25.2$ pp for bank wages and $+12.0$ pp for cash wages.
+    \item \textbf{Debit card access.} Debit card possession had a standardized contrast of $-39.2$ pp in 2021 and $-30.3$ pp in 2024 (approximate 2024 interval $[-37.1,-23.5]$ pp). Among 1,205 respondents with reported education and debit-card status and $Y=1$, 549 reported owning a debit card. Within the 1,435 cardholders, the weighted prevalence was 39.4\%, and the standardized contrast for bank wages was $-18.1$ pp.
+    \item \textbf{Gap decomposition.} In the model sample, the $5.43$ pp gap (2021 minus 2024) has a pooled composition component of $2.63$ pp (approximate 95\% interval $[-0.86,6.36]$) and a residual of $2.80$ pp ($[-1.04,6.59]$). The composition estimate ranges from $0.55$ to $4.39$ pp across references, with every interval spanning zero. For the $14.97$ pp gap (women minus men), pooled estimates are $7.80$ pp for composition ($[4.55,11.49]$) and $7.17$ pp for the residual ($[3.40,10.61]$). Gender composition estimates range from $3.36$ to $8.06$ pp, with an interval spanning zero when the reference is fitted on women only. Fig.~\ref{fig:econ_decomp} shows the pooled estimates.
 \end{enumerate}
 
 \begin{figure}[t]
@@ -309,11 +311,11 @@ The weighted prevalence of $Y=1$ was 60.57\% in 2021 (approximate 95\% interval 
 \toprule
 \textbf{Specification and Focal Predictor} & \textbf{Estimate} & \textbf{$p$ value} \\
 \midrule
-Age Hinge $\max(0, \text{age}-40)$ ($N=2,172$) & $-0.0087$ & $0.725$ \\
+Age Hinge $\max(0, \text{age}-40)$ ($N=2,167$) & $-0.0081$ & $0.744$ \\
 Age $\ge 40$ ($n=539$): Female & $+15.0$ pp & $0.002$ \\
 Age $\ge 40$ ($n=539$): Wave 2024 & $+4.7$ pp & $0.348$ \\
-No Depth Controls: Bank Wages & $-25.4$ pp & $<10^{-15}$ \\
-No Depth Controls: Cash Wages & $+11.8$ pp & $0.001$ \\
+No Depth Controls: Bank Wages & $-25.2$ pp & $<10^{-15}$ \\
+No Depth Controls: Cash Wages & $+12.0$ pp & $0.001$ \\
 Carded ($n=1,431$): Female & $+9.8$ pp & $0.002$ \\
 Carded ($n=1,431$): Account Wages & $-18.1$ pp & $<10^{-6}$ \\
 2024 Tracker: Ever sent a message (\textit{con16}) & $-18.5$ pp & $<0.001$ \\
@@ -330,7 +332,7 @@ Unweighted frequency ($n=562$): Read SMS OR & $2.15$ & $0.013$ \\
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.90\textwidth]{econ_2024_literacy_and_urban_gap.png}
-\caption{A. 2024 connectivity responses among valid respondents. The phone PIN item applies to respondents with a phone lock. B. Raw and standardized wave contrasts by residence.}
+\caption{A. 2024 connectivity responses among valid respondents. The phone PIN item applies to respondents with a phone lock. B. Raw and standardized wave contrasts by residence in the model sample.}
 \label{fig:econ_2024}
 \end{figure*}
 The 2024 tracker analysis uses distinct categories for questionnaire skips, explicit negatives, and unknown responses. Adding tracker items to the core XGBoost predictors increased mean cross-validated AUC from 0.8297 to 0.8361 in development ($n=1,069$). On the 2024 holdout ($n=266$), AUC rose from 0.8219 to 0.8409, with a paired difference of $0.0190$ (approximate 95\% interval $[-0.0038,0.0448]$). The paired changes in average precision, Brier score, and ECE also had intervals spanning zero. These estimates leave the incremental predictive value of the tracker items uncertain.
@@ -347,7 +349,7 @@ In the separate unweighted ordered logit ($n=562$), the estimated cumulative odd
 \textbf{Merchant acceptance.} A report that a merchant accepts only cash establishes the customer's stated reason, with merchant motives unobserved. Evidence on tax compliance would require merchant-side records or interviews and an evaluation design that can separate tax exposure from customer demand, connectivity, and settlement conditions.
 
 \section{Limitations}
-The two Findex waves are repeated cross-sections, and eligibility and covariate distributions differ across waves. The pooled outcome aggregates online and in-store payment methods and cannot isolate UPI usage. The inference uses final weights and approximate respondent-level intervals. The reported reasons are single survey responses from a selected group and do not establish why an individual or merchant chose a method.
+The two Findex waves are repeated cross-sections. The 2021 internet criterion measures access, whereas the 2024 criterion measures use in the prior three months \cite{demirguc2022,worldbank2025}. These criteria can select different populations, so the temporal gap combines changes in measured payment participation with changes in who enters the cohort. The pooled outcome aggregates online and in-store payment methods and cannot isolate UPI usage. The inference uses final weights and approximate respondent-level intervals. The reported reasons are single survey responses from a selected group and do not establish why an individual or merchant chose a method.
 
 \section{Conclusion}
 Across two Global Findex India releases, 54.80\% of the 2024 analytic cohort had no recorded digital merchant payment on the combined online and in-store indicator. The direct in-store question gave a weighted share of 57.61\% among valid yes/no responses. Debit card possession and wage channels were associated with the composite outcome. These cross-sections provide evidence on payment participation and its correlates.

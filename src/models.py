@@ -33,7 +33,7 @@ from sklearn.model_selection import RepeatedStratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, SplineTransformer, StandardScaler
 from xgboost import XGBClassifier
-from preprocessor import FEATURE_BLOCKS, RAW_MAIN_EFFECTS_COLS
+from preprocessor import FEATURE_BLOCKS, RAW_MAIN_EFFECTS_COLS, has_core_model_responses
 from survey_inference import weighted_logit_summary
 
 set_config(enable_metadata_routing=True)
@@ -393,7 +393,9 @@ def run_cross_wave_transfer(
     """Fit frozen specifications on development respondents from one source wave."""
     feature_cols = [c for c in feature_cols if 'wave' not in c]
     cohort = capable_df.reset_index(drop=True)
-    development = cohort.iloc[development_positions]
+    retained = has_core_model_responses(cohort).to_numpy()
+    development = cohort.iloc[development_positions[retained[development_positions]]]
+    cohort = cohort.loc[retained]
     source_21 = development.loc[development['survey_wave'].eq(2021)]
     source_24 = development.loc[development['survey_wave'].eq(2024)]
     target = 'no_digital_merchant_payment'

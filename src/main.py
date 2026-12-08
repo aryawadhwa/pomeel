@@ -39,7 +39,9 @@ from models import (
 )
 from preprocessor import (
     audit_2024_merchant_payment_outcomes,
+    core_response_audit,
     filter_capable_cohort,
+    has_core_model_responses,
     prepare_features_and_targets,
 )
 
@@ -87,6 +89,7 @@ def main():
     print(f"Pooled predictor count: {len(data['feature_names'])} ({len(data['baseline_features'])} in the reduced set)")
 
     os.makedirs('figures', exist_ok=True)
+    core_response_audit(raw_df.loc[capable_df.index]).to_csv('figures/core_response_codes.csv', index=False)
     if not raw_capable_2024.empty:
         outcome_audit = audit_2024_merchant_payment_outcomes(raw_capable_2024)
         outcome_audit.to_csv('figures/merchant_payment_outcome_audit_2024.csv', index=False)
@@ -224,10 +227,13 @@ def main():
 
     # 8. Econometric Suite
     print("\n[Step 9] Running Full Econometric & Behavioral Audit Suite...")
+    model_cohort = capable_df.loc[has_core_model_responses(capable_df)]
+    raw_model_2024 = raw_capable_2024.loc[raw_capable_2024.index.intersection(model_cohort.index)]
     run_full_econometric_suite(
-        capable_df, raw_capable_2024, capable_df.index[data['train_positions']], output_dir='figures',
+        model_cohort, raw_model_2024, capable_df.index[data['train_positions']], output_dir='figures',
+        prevalence_cohort=capable_df,
     )
-    generate_econometric_figures(capable_df, raw_capable_2024, output_dir='figures')
+    generate_econometric_figures(model_cohort, raw_capable_2024, output_dir='figures')
 
     print("\n" + "=" * 80)
     print("TWO-WAVE ANALYSIS COMPLETED SUCCESSFULLY")

@@ -584,11 +584,13 @@ def run_2024_tracker_and_merchant_refusal_audit(
 
 def run_full_econometric_suite(
     capable_df: pd.DataFrame, raw_capable_2024: pd.DataFrame, development_index: pd.Index,
-    output_dir: str = 'figures',
+    output_dir: str = 'figures', *, prevalence_cohort: pd.DataFrame | None = None,
 ) -> Dict[str, Any]:
     """Runs all econometric pillars and prints concise summaries."""
     print("\n[Econometrics 1/6] Computing weighted prevalence and probability contrasts...")
-    prevalence = run_weighted_prevalence(capable_df, output_dir=output_dir)
+    prevalence = run_weighted_prevalence(
+        capable_df if prevalence_cohort is None else prevalence_cohort, output_dir=output_dir,
+    )
     ames_wave = run_wave_separated_ames(capable_df, output_dir=output_dir)
     wage_channels = run_wage_channel_audit(capable_df, output_dir=output_dir)
 
