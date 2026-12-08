@@ -303,6 +303,25 @@ def run_subgroup_heterogeneity(capable_df: pd.DataFrame, output_dir: str = 'figu
 
     out = pd.concat(all_rows, ignore_index=True)
     out.to_csv(os.path.join(output_dir, 'subgroup_heterogeneity_ames.csv'), index=False)
+    wave_contrasts = out.loc[out['Feature'].eq('wave_2024')].set_index('Subgroup')
+    comparisons = [('Urban', 'Rural'), ('Age >= 40', 'Age < 40')]
+    critical = norm.ppf(1 - 0.05 / (2 * len(comparisons)))
+    rows = []
+    for group_a, group_b in comparisons:
+        a, b = wave_contrasts.loc[group_a], wave_contrasts.loc[group_b]
+        difference = a.AME_dy_dx - b.AME_dy_dx
+        # The groups are disjoint within each comparison under respondent independence.
+        se = np.hypot(a.Std_Err, b.Std_Err)
+        p = 2 * norm.sf(abs(difference / se))
+        rows.append({
+            'Group_A': group_a, 'Group_B': group_b,
+            'Wave_Contrast_A_pp': 100 * a.AME_dy_dx, 'Wave_Contrast_B_pp': 100 * b.AME_dy_dx,
+            'Difference_pp': 100 * difference, 'SE_Approx_pp': 100 * se,
+            'Simultaneous_CI_Low_pp': 100 * (difference - critical * se),
+            'Simultaneous_CI_High_pp': 100 * (difference + critical * se),
+            'p_value': p, 'p_bonferroni': min(1.0, len(comparisons) * p),
+        })
+    pd.DataFrame(rows).to_csv(os.path.join(output_dir, 'subgroup_wave_contrast_tests.csv'), index=False)
     return out
 
 
