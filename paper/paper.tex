@@ -49,19 +49,15 @@ vivekanands@rvce.edu.in}}
 \maketitle
 
 \begin{abstract}
-We analyze digital merchant payment participation in two Global Findex India cross-sections (2021 and 2024, $N = 6,000$). Among the 2,172 adults meeting the survey's account, phone, and internet criteria, 55.7\% had no recorded digital merchant payment in the past year (unweighted). The weighted shares were 60.57\% in 2021 and 54.80\% in 2024. The composite includes online and in-store payments. Using the direct 2024 in-store item, 57.61\% of respondents with a valid yes/no answer reported no in-store digital payment. We compare weighted classifiers, examine transfer across survey waves, and describe associations with account features, income channels, and demographic characteristics. In the primary forward evaluation from 2021 to 2024, weighted ROC AUC was 0.8088 for XGBoost and 0.8082 for linear logistic regression.
+We analyze digital merchant payment participation in two Global Findex India cross-sections (2021 and 2024, $N = 6,000$). Among the 2,172 adults meeting the survey's account, phone, and internet criteria, 55.7\% had no recorded digital merchant payment in the past year (unweighted). The weighted shares were 60.57\% in 2021 and 54.80\% in 2024. The composite includes online and in-store payments. Using the direct 2024 in-store item, 57.61\% of respondents with a valid yes/no answer reported no in-store digital payment. We compare weighted classifiers, examine transfer across survey waves, and describe associations with account features, income channels, and demographic characteristics. In the primary forward evaluation from 2021 to 2024, weighted ROC AUC was 0.8088 for XGBoost and 0.8082 for linear logistic regression. The paired AUC interval spanned zero, and the estimated participation increase appeared under alternative cohort definitions.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Financial Inclusion, Digital Payments, UPI, Currency Demand Paradox, Explainable AI, TreeSHAP, XGBoost, Econometric Decomposition, Global Findex.
+Financial Inclusion, Digital Merchant Payments, Survey Weights, Temporal Validation, Global Findex.
 \end{IEEEkeywords}
 
 \section{Introduction}
-India's digital public infrastructure combines Aadhaar biometric identity, universal bank accounts under Pradhan Mantri Jan Dhan Yojana (PMJDY), and the Unified Payments Interface (UPI) operated by the National Payments Corporation of India (NPCI), bringing retail electronic transfer fees close to zero \cite{worldbank2023, dasilva2019, npci2026}. Classical inventory models of money demand predict that falling transaction costs steadily compress physical currency holdings \cite{baumol1952, tobin1956}.
-
-Reserve Bank of India (RBI) and World Bank statistics point to a more complex pattern. Monthly UPI transactions grew from 16.58 billion (INR~23.49 lakh crore) in October 2024 to 25.47 billion (INR~31.53 lakh crore) in October 2026 \cite{npci2026}. Over the same window, banknotes in circulation increased by 11.9\% annually from INR~36.87 lakh crore (March 2025) to INR~41.24 lakh crore (March 2026), with total currency in circulation exceeding INR~43 lakh crore later in 2026 and concentrating heavily in INR~500 notes \cite{rbi2026, awasthy2022}. Meanwhile, adult account ownership in India rose from 77.5\% in 2021 to 89.0\% in 2024 \cite{demirguc2022, worldbank2025}, matching peers such as Kenya (above 89\%) and Brazil (around 90\%). Yet India's weighted digital merchant payment rate reached only 18.3\% in 2024 (up from 11.9\% in 2021), compared with 42\% across developing economies and 56\% in Kenya \cite{worldbank2025}, whereas Brazil's Pix accelerated formal merchant displacement \cite{duarte2022}.
-
-Aggregate currency demand reflects precautionary hoarding and informal enterprise working capital alongside retail checkout choices \cite{ashworth2020, awasthy2022, awasthy2025}. Our empirical question concerns individual merchant-payment participation. We examine how recorded use varies among adults meeting the survey's account, phone, and internet criteria and compare the composite indicator with a direct in-store question in 2024.
+India's digital public infrastructure includes Aadhaar, the Pradhan Mantri Jan Dhan Yojana banking program, and the Unified Payments Interface (UPI) \cite{worldbank2023, dasilva2019}. In the full public-use India samples, the weighted share with a recorded digital merchant payment rose from 11.90\% in 2021 to 18.30\% in 2024. We examine participation among adults meeting each wave's account, phone, and internet criteria, and compare the composite outcome with the direct 2024 in-store question.
 
 Our study makes four empirical contributions:
 \begin{enumerate}
@@ -74,7 +70,7 @@ Our study makes four empirical contributions:
 \section{Theoretical Framework \& Related Work}
 
 \subsection{Macro Currency Demand and Retail Payment Choice}
-Monetary studies document the currency demand paradox, where rising digital volume coexists with expanding currency stocks held for store of value and precautionary liquidity \cite{ashworth2020, arango2015, awasthy2022}. Subnational evidence from India shows that UPI dampens transactional cash demand, while income growth, informality, and literacy moderate substitution speed \cite{awasthy2025}. Comparative evidence from Brazil's Pix highlights how open merchant interoperability and simplified onboarding speed retail cash displacement \cite{duarte2022}.
+Monetary studies document the coexistence of rising digital payment volumes and expanding currency stocks \cite{ashworth2020, awasthy2022}. Subnational evidence from India finds an inverse association between UPI use and cash demand \cite{awasthy2025}. Our survey outcome concerns individual merchant-payment participation.
 
 \subsection{Effort Expectancy, Risk, and Onboarding Friction}
 Technology adoption frameworks identify effort expectancy and perceived risk as possible determinants of use \cite{venkatesh2003,venkatesh2012,slade2015,oliveira2016}. NPCI documents UPI PIN setup through Aadhaar OTP or debit card credentials \cite{npci_auth2025}. Findex records debit card possession and aggregates payments made using cards or phones. It does not establish whether a respondent attempted UPI registration, which route was available, or why registration failed.
@@ -91,32 +87,7 @@ Prior Findex studies have used logit or probit models \cite{mukhopadhyay2016, su
 \section{Data \& Variable Design}
 
 \subsection{Pooled Global Findex India Microdata}
-We pool the India public-use samples from Global Findex 2021 ($N = 3,000$) \cite{demirguc2022} and Global Findex 2025 covering the 2024 wave ($N = 3,000$, adding the Digital Connectivity Tracker) \cite{worldbank2025}, yielding $N = 6,000$ adults aged 15 and older. The survey methodology lists 3,086 interviews in 2024 and reports geographic exclusions that include the northeastern states, remote islands, and Jammu and Kashmir \cite{findex2025sampling}. The public release does not document how those interviews map to the 3,000 released records. Released weights (\textit{wgt}) sum to 3,000 per wave before applying the cohort filter. Each wave contributes to pooled estimates in proportion to its eligible respondents' weight sum. Table~\ref{tab:findex_baseline} compiles external institutional figures alongside weighted Findex baselines.
-
-\begin{table}[t]
-\caption{Institutional Context and Global Findex India Baselines}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\columnwidth}{@{} >{\raggedright\arraybackslash}X c r @{}}
-\toprule
-\textbf{Metric} & \textbf{Value} & \textbf{Source} \\
-\midrule
-Banknotes in Circ. (Mar 2026) & INR 41.24L Cr & RBI \cite{rbi2026} \\
-Banknote Growth (FY 2025 to 2026) & 11.9\% & RBI \cite{rbi2026} \\
-UPI Volume / Value (Oct 2026) & 25.47B / 31.53L Cr & NPCI \cite{npci2026} \\
-Adult Account Rate (2021 to 2024) & 77.5\% $\rightarrow$ 89.0\% & WB \cite{demirguc2022, worldbank2025} \\
-Developing LMIC Merchant Pay & 42.0\% (2021: 35.0\%) & Findex \cite{worldbank2025} \\
-India Merchant Pay (2021 to 2024) & 11.9\% $\rightarrow$ 18.3\% & WB \cite{demirguc2022, worldbank2025} \\
-Cash Wage Earners (2021 to 2024) & 43.0\% $\rightarrow$ 57.4\% & WB \cite{demirguc2022, worldbank2025} \\
-Barrier (\textit{fin25e4}): Cash Habit & 77.4\% (78.6\% all) & Findex \cite{worldbank2025} \\
-Barrier: Merchant Refusal & 9.8\% (9.0\% all) & Findex \cite{worldbank2025} \\
-Barrier: Distrust Digital Pay & 6.5\% (4.4\% all) & Findex \cite{worldbank2025} \\
-Barrier: Higher Digital Costs & 2.3\% (2.2\% all) & Findex \cite{worldbank2025} \\
-\bottomrule
-\end{tabularx}
-\label{tab:findex_baseline}
-\end{table}
+We pool the India public-use samples from Global Findex 2021 ($N = 3,000$) \cite{demirguc2022} and Global Findex 2025 covering the 2024 wave ($N = 3,000$, adding the Digital Connectivity Tracker) \cite{worldbank2025}, yielding $N = 6,000$ adults aged 15 and older. The survey methodology lists 3,086 interviews in 2024 and reports geographic exclusions that include the northeastern states, remote islands, and Jammu and Kashmir \cite{findex2025sampling}. The public release does not document how those interviews map to the 3,000 released records. Released weights (\textit{wgt}) sum to 3,000 per wave before applying the cohort filter. Each wave contributes to pooled estimates in proportion to its eligible respondents' weight sum.
 
 \subsection{Cohort Isolation, Outcome, and Leakage Control}
 The analytic cohort satisfies three criteria:
@@ -153,7 +124,7 @@ Weighted share with $Y=1$ & 60.57\% & 54.80\% & 57.03\% \\
 \label{tab:cohort}
 \end{table}
 
-To prevent leakage from simultaneous digital behavior, utility payment indicators (\textit{pay\_utilities}), general digital payment flags (\textit{anydigpayment}), card usage (\textit{fin4}, \textit{fin5}), mobile money transactions (\textit{fin8}, \textit{fin14a}), and digital remittances are excluded. We construct 23 predictors spanning four blocks: (1) Sociodemographics (age, female gender, education level, income quintile, urban residence, workforce participation, and 2024 wave indicator); (2) Income rails (cash wages, bank wages, cash government transfers, bank government transfers, agricultural cash receipts, plus aggregate cash and bank inflow counts); (3) Financial depth and resilience (debit or ATM card possession via \textit{fin2}, formal savings via \textit{fin17a}, any savings, any borrowing, capacity to raise emergency funds via \textit{fin24} $\in [1,6]$, and reported somewhat or no emergency difficulty via \textit{fin24a} $\in \{2,3\}$); and (4) Interactions capturing 2024 urban shifts, 2024 gender shifts, and education by income. For 2024 ($n = 1,335$), we separately incorporate smartphone ownership (\textit{con9}), reported text-message skills (\textit{con14}, \textit{con15}, \textit{con16}), phone lock (\textit{con18}), ability to change the phone PIN (\textit{con19}), rules about phone use (\textit{con20}), scam receipt (\textit{con21}), recent internet frequency (\textit{con24}, \textit{con26}), and data bundle purchases (\textit{con27}).
+To avoid direct overlap with the outcome, utility payment indicators (\textit{pay\_utilities}), general digital payment flags (\textit{anydigpayment}), card usage, mobile money transactions, and digital remittances are excluded. The survey does not establish that retained predictors precede payment participation within a wave. We construct 23 predictors spanning four blocks: (1) Sociodemographics (age, female gender, education level, income quintile, urban residence, workforce participation, and 2024 wave indicator); (2) Income rails (cash wages, bank wages, cash government transfers, bank government transfers, agricultural cash receipts, plus aggregate cash and bank inflow counts); (3) Financial depth and resilience (debit or ATM card possession via \textit{fin2}, formal savings via \textit{fin17a}, any savings, any borrowing, capacity to raise emergency funds via \textit{fin24} $\in [1,6]$, and reported somewhat or no emergency difficulty via \textit{fin24a} $\in \{2,3\}$); and (4) Interactions capturing 2024 urban shifts, 2024 gender shifts, and education by income. For 2024 ($n = 1,335$), we separately incorporate smartphone ownership (\textit{con9}), reported text-message skills (\textit{con14}, \textit{con15}, \textit{con16}), phone lock (\textit{con18}), ability to change the phone PIN (\textit{con19}), rules about phone use (\textit{con20}), scam receipt (\textit{con21}), recent internet frequency (\textit{con24}, \textit{con26}), and data bundle purchases (\textit{con27}).
 
 \section{Methodology \& Research Hypotheses}
 
@@ -384,6 +355,9 @@ The two Findex waves are repeated cross-sections. The access and recent-use crit
 
 \section{Conclusion}
 Across two Global Findex India releases, 54.80\% of the 2024 analytic cohort had no recorded digital merchant payment on the combined online and in-store indicator. The direct in-store question gave a weighted share of 57.61\% among valid yes/no responses. Debit card possession and wage channels were associated with the composite outcome. These cross-sections provide evidence on payment participation and its correlates.
+
+\section*{Data and Code Availability}
+The World Bank Microdata Library provides the public-use India files for 2021 (\url{https://doi.org/10.48529/8xhf-w759}) and 2024 (\url{https://doi.org/10.48529/c9vy-pq51}). The analysis code, input file checksums, and aggregate outputs are available at \url{https://github.com/aryawadhwa/pomeel}.
 
 \section*{Acknowledgment}
 The authors express gratitude to RV College of Engineering (RVCE), Bengaluru, including the Department of Computer Science and Engineering and the Department of Industrial Engineering and Management, for institutional support under the Experiential Learning program, and acknowledge the World Bank Development Research Group for public access to the Global Findex India microdata.

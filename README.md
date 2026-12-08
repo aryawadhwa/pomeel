@@ -12,21 +12,30 @@ This study uses the World Bank Global Findex India releases for 2021 and 2024 to
 | [`figures/`](figures/) | Generated aggregate results and manuscript figures |
 | `data/raw/` and `data/processed/` | Local input files and derived respondent-level data, excluded from Git |
 
-The old phase materials and drafts are available in Git history. Build the current manuscript from source. A submission bundle will be generated after the remaining review fixes.
+The old phase materials and drafts are available in Git history. Build the current manuscript from source.
 
 ## Reproduce the analysis
 
 1. Obtain the official CSV files and place both in `data/raw/`.
    - 2021 survey, `micro_ind.csv`. [Global Findex India 2021](https://doi.org/10.48529/8xhf-w759)
    - 2024 survey, `Findex_Microdata_2025_updateIndia.csv`. [Global Findex India 2025 release](https://doi.org/10.48529/c9vy-pq51)
-2. From the repo root, install the dependencies in an isolated Python environment and run the pipeline.
+2. For the verified Windows x86-64 setup, use Python 3.11.9 and install the pinned dependencies in an isolated environment. From the repo root:
 
    ```sh
-   python -m pip install -r requirements.txt
+   python -m pip install -r requirements-windows-py311.lock
    python src/main.py
    ```
 
 3. Compile `paper/paper.tex` with IEEEtran and BibTeX. For example, run `latexmk -pdf paper.tex` from `paper/`.
+
+If the benchmark completes and the subsequent econometric stage is interrupted, run `python src/main.py --econometrics-only` in a fresh process to regenerate the econometric and sensitivity outputs.
+
+The input SHA-256 values for the verified run are:
+
+| File | SHA-256 |
+| --- | --- |
+| `micro_ind.csv` | `64661eb4bd6af4a8183735b607c57caeee13f590d028cbf15506d8101a1b9e08` |
+| `Findex_Microdata_2025_updateIndia.csv` | `1ec3c0a6acb88253498257234f6a7f467488902a89d7525c812ead800143fb1d` |
 
 ## Measurement and evaluation
 

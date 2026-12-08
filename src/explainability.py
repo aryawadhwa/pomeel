@@ -1,9 +1,7 @@
 """
 Explainability & Publication Visualization Module:
-1. Human-readable TreeSHAP visualizations (Global Importance by Category,
-   Directional Beeswarm, Honest Age Dependence with 95% Binned CIs,
-   Wave Shift 2021 vs 2024, Pairwise SHAP Interactions + Calibration Curve,
-   and Persona Waterfall Case Studies).
+1. TreeSHAP visualizations (global importance, directional beeswarm, age
+   attributions, wave summaries, and pairwise interactions with calibration).
 2. Econometric Publication Figures (Wave-Separated AME Forest Plot with 95% CIs,
    Weighted gap decomposition and fin25e4 stated reasons,
    and 2024 Device/Literacy/PIN Effort-Expectancy + Urban-Rural Divergence Panel).
@@ -166,7 +164,12 @@ def run_shap_analysis(
 
     # 2. Directional Summary (Beeswarm)
     fig = plt.figure(figsize=(11, 7.5))
-    shap.plots.beeswarm(shap_pretty, max_display=14, show=False)
+    rng_state = np.random.get_state()
+    try:
+        np.random.seed(42)
+        shap.plots.beeswarm(shap_pretty, max_display=14, show=False)
+    finally:
+        np.random.set_state(rng_state)
     ax = plt.gca()
     ax.set_title('Direction of TreeSHAP Attributions', fontsize=13, fontweight='bold', pad=16)
     ax.set_xlabel('Attribution to predicted log odds of nonparticipation', fontsize=10.5, fontweight='bold')
@@ -263,23 +266,6 @@ def run_shap_analysis(
             })
     inter_df = pd.DataFrame(inter_rows).sort_values('Mean_Abs_Interaction_SHAP', ascending=False).reset_index(drop=True)
     inter_df.to_csv(os.path.join(output_dir, 'shap_top_interactions.csv'), index=False)
-
-    # 4. Local Waterfall Case Studies
-    pred_probs = xgb_model.predict_proba(X_test)[:, 1]
-    cash_idx = int(np.argmax(pred_probs))
-    digital_idx = int(np.argmin(pred_probs))
-
-    plt.figure(figsize=(10, 5.5))
-    shap.plots.waterfall(shap_pretty[cash_idx], max_display=10, show=False)
-    plt.title(f'Highest holdout prediction: P(nonparticipation) = {pred_probs[cash_idx]:.1%}', fontsize=12.5, fontweight='bold', pad=14)
-    plt.savefig(os.path.join(output_dir, 'shap_waterfall_cash_case.png'), dpi=300, bbox_inches='tight')
-    plt.close()
-
-    plt.figure(figsize=(10, 5.5))
-    shap.plots.waterfall(shap_pretty[digital_idx], max_display=10, show=False)
-    plt.title(f'Lowest holdout prediction: P(nonparticipation) = {pred_probs[digital_idx]:.1%}', fontsize=12.5, fontweight='bold', pad=14)
-    plt.savefig(os.path.join(output_dir, 'shap_waterfall_digital_case.png'), dpi=300, bbox_inches='tight')
-    plt.close()
 
     print(f"All upgraded TreeSHAP figures saved to '{output_dir}/'")
     return {

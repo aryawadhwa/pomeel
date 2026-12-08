@@ -6,6 +6,7 @@ Platt calibration, paired bootstrap intervals, and subgroup performance audits,
 TreeSHAP explainability + interaction discovery, and full econometric suite.
 """
 
+import argparse
 import os
 import sys
 import warnings
@@ -50,7 +51,24 @@ from preprocessor import (
 warnings.filterwarnings('ignore')
 
 
-def main():
+def run_econometrics(raw_df, capable_df, raw_capable_2024, development_index, feature_names):
+    print("\n[Step 9] Running Full Econometric & Behavioral Audit Suite...")
+    model_cohort = capable_df.loc[has_core_model_responses(capable_df)]
+    raw_model_2024 = raw_capable_2024.loc[raw_capable_2024.index.intersection(model_cohort.index)]
+    run_full_econometric_suite(
+        model_cohort, raw_model_2024, development_index, output_dir='figures',
+        prevalence_cohort=capable_df,
+    )
+    generate_econometric_figures(model_cohort, raw_capable_2024, output_dir='figures')
+
+    print("\n[Step 10] Checking sensitivity to the cross-wave eligibility rule...")
+    run_cohort_sensitivity(raw_df, development_index, feature_names)
+    run_response_sensitivity(
+        raw_df.loc[capable_df.index], model_cohort, development_index, feature_names,
+    )
+
+
+def main(*, econometrics_only=False):
     print("=" * 80)
     print("DIGITAL MERCHANT PAYMENT PARTICIPATION IN INDIA")
     print("=" * 80)
@@ -98,6 +116,10 @@ def main():
 
     wave = capable_df['survey_wave'].to_numpy()
     wave_train, wave_test = wave[data['train_positions']], wave[data['test_positions']]
+    if econometrics_only:
+        run_econometrics(raw_df, capable_df, raw_capable_2024, capable_df.index[data['train_positions']], data['feature_names'])
+        return
+
     folds = development_cv_folds(data['y_train'], wave_train)
 
     print("\n[Step 4] Running forward validation and the reverse-wave diagnostic...")
@@ -227,21 +249,7 @@ def main():
     print("\n[Step 8] Top pooled XGBoost predictor attributions (TreeSHAP):")
     print(shap_results['importance_df'][['Feature', 'Mean_Absolute_SHAP']].head(12).to_string(index=False))
 
-    # 8. Econometric Suite
-    print("\n[Step 9] Running Full Econometric & Behavioral Audit Suite...")
-    model_cohort = capable_df.loc[has_core_model_responses(capable_df)]
-    raw_model_2024 = raw_capable_2024.loc[raw_capable_2024.index.intersection(model_cohort.index)]
-    run_full_econometric_suite(
-        model_cohort, raw_model_2024, capable_df.index[data['train_positions']], output_dir='figures',
-        prevalence_cohort=capable_df,
-    )
-    generate_econometric_figures(model_cohort, raw_capable_2024, output_dir='figures')
-
-    print("\n[Step 10] Checking sensitivity to the cross-wave eligibility rule...")
-    run_cohort_sensitivity(raw_df, capable_df.index[data['train_positions']], data['feature_names'])
-    run_response_sensitivity(
-        raw_df.loc[capable_df.index], model_cohort, capable_df.index[data['train_positions']], data['feature_names'],
-    )
+    run_econometrics(raw_df, capable_df, raw_capable_2024, capable_df.index[data['train_positions']], data['feature_names'])
 
     print("\n" + "=" * 80)
     print("TWO-WAVE ANALYSIS COMPLETED SUCCESSFULLY")
@@ -250,4 +258,6 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description="Run the India Findex analysis")
+    parser.add_argument("--econometrics-only", action="store_true", help="Run descriptive, econometric, and sensitivity outputs")
+    main(econometrics_only=parser.parse_args().econometrics_only)
