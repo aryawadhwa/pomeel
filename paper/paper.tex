@@ -341,6 +341,30 @@ The adjusted skill models use the valid yes/no respondents eligible for each ite
 
 In the separate unweighted ordered logit ($n=562$), the estimated cumulative odds ratios for higher in-store digital payment frequency were 0.69 for women and 2.15 for respondents who reported reading text messages. The merchant-reason regression uses 711 respondents with substantive responses and $Y=1$. This selected sample limits inference about merchant acceptance across markets.
 
+\subsection{Sensitivity to the Cohort Definition}
+The primary cohort uses reported internet access in 2021 and reported internet use in the past three months in 2024. We repeat the weighted prevalence analysis for respondents who satisfy the account and phone criteria without the internet restriction, and for account holders alone. For each domain we estimate a weighted ratio over the full wave sample with zero influence outside the domain. We retain covariance between overlapping domains when estimating differences between their wave gaps.
+
+\begin{table}[t]
+\caption{Weighted Nonparticipation Under Alternative Eligibility Rules}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{} >{\raggedright\arraybackslash}X r r r @{}}
+\toprule
+\textbf{Eligibility} & \textbf{2021} & \textbf{2024} & \textbf{Change in pp [95\% CI]} \\
+\midrule
+Account, phone, and internet & 60.57\% & 54.80\% & $-5.76$ [$-10.80$, $-0.73$] \\
+Account and phone & 79.09\% & 71.13\% & $-7.96$ [$-11.12$, $-4.79$] \\
+Account only & 84.65\% & 79.44\% & $-5.20$ [$-7.56$, $-2.85$] \\
+\bottomrule
+\end{tabularx}
+\label{tab:eligibility_sensitivity}
+\end{table}
+
+The estimated decline appears under all three definitions (Table~\ref{tab:eligibility_sensitivity}). The account-and-phone gap minus the primary gap was $-2.19$ pp (approximate 95\% interval $[-5.33,0.95]$). The account-and-phone models also reproduced the negative direction of the debit-card and wage-channel contrasts in both waves, with smaller point estimates in absolute terms. For debit-card possession, the estimates were $-27.6$ and $-23.9$ pp in 2021 and 2024. For account versus cash-only wages, they were $-16.4$ and $-36.7$ pp. These estimates standardize to the respective analysis samples.
+
+In the forward sensitivity analysis, we crossed two 2021 training samples with two 2024 evaluation cohorts. The primary training sample retains its original 665 respondents. The broader training sample includes those respondents plus a random 80\% of the newly eligible, model-complete 2021 respondents, stratified by outcome ($n=1,389$ total). Both models are evaluated on the same observations within each of the 1,335-person primary or 2,016-person account-and-phone target cohorts. With broader eligibility in both waves, AUC was 0.8695 for XGBoost and 0.8653 for linear logit (paired difference $0.0042$, approximate 95\% interval $[-0.0010,0.0092]$). The paired AUC interval spans zero in all four train--evaluation combinations. Changing eligibility also changes training size and composition and the population used for evaluation.
+
 \section{Implications and Limits of the Evidence}
 \textbf{Payment access.} Debit card possession was a strong predictor of digital merchant payment participation. It can reflect broader financial engagement and can enable card payments that count directly toward the outcome. Estimating the effect of cardless UPI onboarding would require linked issuer or app records on route eligibility, registration attempts, registration success, and subsequent UPI merchant use. A phased issuer rollout with credible comparisons or randomized onboarding assistance could test that hypothesis.
 
@@ -349,7 +373,7 @@ In the separate unweighted ordered logit ($n=562$), the estimated cumulative odd
 \textbf{Merchant acceptance.} A report that a merchant accepts only cash establishes the customer's stated reason, with merchant motives unobserved. Evidence on tax compliance would require merchant-side records or interviews and an evaluation design that can separate tax exposure from customer demand, connectivity, and settlement conditions.
 
 \section{Limitations}
-The two Findex waves are repeated cross-sections. The 2021 internet criterion measures access, whereas the 2024 criterion measures use in the prior three months \cite{demirguc2022,worldbank2025}. These criteria can select different populations, so the temporal gap combines changes in measured payment participation with changes in who enters the cohort. The pooled outcome aggregates online and in-store payment methods and cannot isolate UPI usage. The inference uses final weights and approximate respondent-level intervals. The reported reasons are single survey responses from a selected group and do not establish why an individual or merchant chose a method.
+The two Findex waves are repeated cross-sections. The access and recent-use criteria can select different populations, so the primary gap combines changes in measured payment participation with changes in who enters the cohort \cite{demirguc2022,worldbank2025}. The account-and-phone check removes the internet criterion while retaining each release's phone measure. The 2024 item asks about having a phone for personal calls \cite{findex2024phone}. The pooled outcome aggregates online and in-store payment methods and cannot isolate UPI usage. The inference uses final weights and approximate respondent-level intervals. The reported reasons are single survey responses from a selected group and do not establish why an individual or merchant chose a method.
 
 \section{Conclusion}
 Across two Global Findex India releases, 54.80\% of the 2024 analytic cohort had no recorded digital merchant payment on the combined online and in-store indicator. The direct in-store question gave a weighted share of 57.61\% among valid yes/no responses. Debit card possession and wage channels were associated with the composite outcome. These cross-sections provide evidence on payment participation and its correlates.

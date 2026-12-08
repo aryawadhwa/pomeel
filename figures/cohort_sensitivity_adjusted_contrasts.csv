@@ -1,0 +1,9 @@
+Cohort,Survey_Wave,Contrast,N,Estimate,CI_Low,CI_High
+"Account, phone, and wave-specific internet",2021,Debit card yes minus no,827,-0.3924493174252567,-0.46189341742538764,-0.3230052174251257
+"Account, phone, and wave-specific internet",2021,Account wage minus cash-only wage,224,-0.23235213733601817,-0.36375183286801865,-0.10095244180401769
+"Account, phone, and wave-specific internet",2024,Debit card yes minus no,1335,-0.30311170328734205,-0.371221952457114,-0.2350014541175701
+"Account, phone, and wave-specific internet",2024,Account wage minus cash-only wage,565,-0.4531088764352853,-0.545876170451147,-0.3603415824194236
+Account and phone,2021,Debit card yes minus no,1718,-0.27600844756438625,-0.31915301607296565,-0.23286387905580685
+Account and phone,2021,Account wage minus cash-only wage,376,-0.164357961585527,-0.2525943282756248,-0.07612159489542923
+Account and phone,2024,Debit card yes minus no,2015,-0.23869033475542795,-0.28379008719249926,-0.19359058231835663
+Account and phone,2024,Account wage minus cash-only wage,789,-0.3670654026453634,-0.4434698230137659,-0.2906609822769609

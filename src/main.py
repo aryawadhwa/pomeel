@@ -12,6 +12,7 @@ import warnings
 
 import pandas as pd
 
+from cohort_sensitivity import run_cohort_sensitivity
 from data_loader import load_findex_data
 from econometrics import run_full_econometric_suite
 from explainability import (
@@ -234,6 +235,9 @@ def main():
         prevalence_cohort=capable_df,
     )
     generate_econometric_figures(model_cohort, raw_capable_2024, output_dir='figures')
+
+    print("\n[Step 10] Checking sensitivity to the cross-wave eligibility rule...")
+    run_cohort_sensitivity(raw_df, capable_df.index[data['train_positions']], data['feature_names'])
 
     print("\n" + "=" * 80)
     print("TWO-WAVE ANALYSIS COMPLETED SUCCESSFULLY")

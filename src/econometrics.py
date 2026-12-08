@@ -394,12 +394,35 @@ def run_carded_cash_audit(capable_df: pd.DataFrame, output_dir: str = 'figures')
     return ame_carded
 
 
+def wage_recipient_contrast(cohort: pd.DataFrame, pooled: bool) -> dict:
+    """Compare account vs. cash-only wages among recipients of these methods."""
+    codes = cohort['wage_channel_code']
+    eligible = codes.isin([1, 2])
+    recipients = cohort.loc[eligible].assign(account_vs_cash=codes.loc[eligible].eq(1).astype(int))
+    features = ['age', 'female', 'educ', 'inc_q', 'is_urban', 'emp_in', 'account_vs_cash']
+    if pooled:
+        features += ['wave_2024']
+    counts = recipients['account_vs_cash'].value_counts().reindex([0, 1], fill_value=0)
+    estimates = {'Account_Minus_Cash': np.nan, 'SE_Approx': np.nan, 'CI_Low_Approx': np.nan, 'CI_High_Approx': np.nan}
+    if counts.min() >= 10:
+        contrast = _fit_weighted_logit_ame(recipients, features).set_index('Feature').loc['account_vs_cash']
+        estimates = dict(zip(estimates, contrast[['AME_dy_dx', 'Std_Err', 'CI_Low', 'CI_High']]))
+    return {'N_Recipients': len(recipients), 'N_Account': int(counts[1]), 'N_Cash': int(counts[0]), **estimates}
+
+
+def debit_card_contrast(cohort: pd.DataFrame) -> dict:
+    """Return the wave-specific card contrast and its wage-response-adjusted sample size."""
+    # The core logit includes the wage factor and uses substantive wage responses.
+    eligible = cohort['wage_channel_code'].isin([1, 2, 3, 4])
+    contrast = _fit_weighted_logit_ame(cohort, CORE_GLM_FEATURES).set_index('Feature').loc['has_debit_card']
+    return {'N': int(eligible.sum()), 'Estimate': contrast['AME_dy_dx'], 'CI_Low': contrast['CI_Low'], 'CI_High': contrast['CI_High']}
+
+
 def run_wage_channel_audit(capable_df: pd.DataFrame, output_dir: str = 'figures') -> Dict[str, pd.DataFrame]:
     """Describe all wage responses and compare account vs. cash among recipients."""
     os.makedirs(output_dir, exist_ok=True)
     target = 'no_digital_merchant_payment'
     descriptive_rows, adjusted_rows = [], []
-    controls = ['age', 'female', 'educ', 'inc_q', 'is_urban', 'emp_in']
     channel_labels = {**WAGE_CHANNEL_LABELS, 0: 'Missing'}
     for label, cohort in [('Pooled', capable_df), *capable_df.groupby('survey_wave')]:
         wave = str(label)
@@ -409,23 +432,7 @@ def run_wage_channel_audit(capable_df: pd.DataFrame, output_dir: str = 'figures'
             weighted_rate = np.average(group[target], weights=group['wgt']) if len(group) else np.nan
             descriptive_rows.append((wave, channel, len(group), group['wgt'].sum(), weighted_rate))
 
-        eligible = codes.isin([1, 2])
-        recipients = cohort.loc[eligible].assign(account_vs_cash=codes.loc[eligible].eq(1).astype(int))
-        features = controls + ['account_vs_cash']
-        if label == 'Pooled':
-            features += ['wave_2024']
-        counts = recipients['account_vs_cash'].value_counts().reindex([0, 1], fill_value=0)
-        estimates = {'Account_Minus_Cash': np.nan, 'SE_Approx': np.nan, 'CI_Low_Approx': np.nan, 'CI_High_Approx': np.nan}
-        if counts.min() >= 10:
-            contrast = _fit_weighted_logit_ame(recipients, features).set_index('Feature').loc['account_vs_cash']
-            estimates = dict(zip(estimates, contrast[['AME_dy_dx', 'Std_Err', 'CI_Low', 'CI_High']]))
-        adjusted_rows.append({
-            'Population': wave,
-            'N_Recipients': len(recipients),
-            'N_Account': int(counts[1]),
-            'N_Cash': int(counts[0]),
-            **estimates,
-        })
+        adjusted_rows.append({'Population': wave, **wage_recipient_contrast(cohort, pooled=label == 'Pooled')})
 
     descriptive = pd.DataFrame(descriptive_rows, columns=['Population', 'Wage_Channel', 'N', 'Weight_Sum', 'Weighted_Nonuse'])
     adjusted = pd.DataFrame(adjusted_rows)
