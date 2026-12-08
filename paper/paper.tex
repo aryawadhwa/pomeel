@@ -57,7 +57,7 @@ Financial Inclusion, Digital Merchant Payments, Survey Weights, Temporal Validat
 \end{IEEEkeywords}
 
 \section{Introduction}
-India's digital public infrastructure includes Aadhaar, the Pradhan Mantri Jan Dhan Yojana banking program, and the Unified Payments Interface (UPI) \cite{dasilva2019}. In the full public use samples for India, the weighted share with a recorded digital merchant payment rose from 11.90\% in 2021 to 18.30\% in 2024. We examine participation among adults meeting each wave's account, phone, and internet criteria, and compare the composite outcome with the direct 2024 in-store question.
+D'Silva and colleagues describe three complementary components of India's digital financial infrastructure: Aadhaar for identification, Jan Dhan Yojana for bank account access, and the Unified Payments Interface (UPI) for payments \cite[pp. 8--12]{dasilva2019}. In the full public use samples for India, the weighted share with a recorded digital merchant payment rose from 11.90\% in 2021 to 18.30\% in 2024. We examine participation among adults meeting each wave's account, phone, and internet criteria, and compare the composite outcome with the direct 2024 in-store question.
 
 Our study makes four empirical contributions:
 \begin{enumerate}
@@ -68,21 +68,21 @@ Our study makes four empirical contributions:
 \end{enumerate}
 
 \section{Related Work}
-Prior work uses Global Findex to study digital transactions in India with logistic regression \cite{sutradhar2024}. A survey of small merchants in Jaipur also identifies perceived customer demand and tax liability as factors associated with merchant adoption \cite{ligon2019}. We examine the customer side. The Findex question records respondents' stated main reason for paying cash in stores \cite{findex2024reasons}.
+Sutradhar uses Global Findex microdata and logistic regression to examine individual adoption of digital transactions in India \cite{sutradhar2024}. In their survey of small merchants in Jaipur, Ligon and colleagues report suggestive evidence that perceived customer demand may matter for adoption and discuss concerns about potential tax liability \cite[Table 5 and Discussion]{ligon2019}. We examine payment participation from the customer side. The 2024 Findex item \textit{fin25e4} records the main reason respondents give for using only cash for in-store merchant payments \cite{findex2024reasons}.
 
 \section{Data \& Variable Design}
 
 \subsection{Pooled Global Findex India Microdata}
-We pool the public use samples for India from Global Findex 2021 ($N = 3,000$) \cite{findex2021data} and Global Findex 2025 covering the 2024 wave ($N = 3,000$, adding the Digital Connectivity Tracker) \cite{findex2024data}, yielding $N = 6,000$ adults aged 15 and older. The survey methodology lists 3,086 interviews in 2024 and reports geographic exclusions that include the northeastern states, remote islands, and Jammu and Kashmir \cite{findex2025sampling}. The public release does not document how those interviews map to the 3,000 released records. Released weights (\textit{wgt}) sum to 3,000 per wave before applying the cohort filter. Each wave contributes to pooled estimates in proportion to its eligible respondents' weight sum.
+We pool the India public use microdata for the 2021 wave \cite{findex2021data} and the 2024 wave, published in the 2025 edition with the Digital Connectivity Tracker \cite{findex2024data}. Our row count is 3,000 per file, for 6,000 respondents aged 15 or older in total. For India in 2024, the survey methodology reports 3,086 interviews and excludes the northeastern states, remote islands, and Jammu and Kashmir \cite[Table A.1, p. 280]{findex2025sampling}. We could not reconcile the interview count with the released row count from the public documentation. Released weights (\textit{wgt}) sum to 3,000 per wave before applying the cohort filter. Each wave contributes to pooled estimates in proportion to its eligible respondents' weight sum.
 
 \subsection{Cohort Isolation, Outcome, and Leakage Control}
 The analytic cohort satisfies three criteria:
 \begin{equation}
 \mathcal{C}_{\text{cap}} = \{ i \mid \text{account}_i = 1 \land \text{mobile}_i = 1 \land \text{internet}_i = 1 \}
 \end{equation}
-The account indicator is the released \textit{account} composite, which covers financial-institution and mobile money accounts. Phone ownership maps to \textit{mobileowner} (2021) and \textit{con1} (2024). The connectivity criterion uses \textit{internetaccess} (2021) and \textit{internet\_use} (2024). The pooled outcome is $Y_i = 1 - \texttt{merchantpay\_dig}_i$. Thus $Y_i=1$ denotes no recorded digital merchant payment in the past year, and $Y_i=0$ denotes at least one recorded digital payment, including payments made online or in-store. The 2024 release groups no, don't know, and refused in code~0. The composite does not establish whether a purchase occurred or how an individual paid for a particular purchase \cite{findex2021codebook,findex2024merchant}. Table~\ref{tab:cohort} reports cohort counts and weighted outcome rates.
+The account indicator is the released \textit{account} composite, which covers financial-institution and mobile money accounts. Phone ownership maps to \textit{mobileowner} (2021) and \textit{con1} (2024). The connectivity criterion uses \textit{internetaccess} (2021) and \textit{internet\_use} (2024). The pooled outcome is $Y_i = 1 - \texttt{merchantpay\_dig}_i$. Thus $Y_i=1$ denotes no recorded digital merchant payment in the past year, and $Y_i=0$ denotes at least one recorded digital payment, including payments made online or in-store. The World Bank codebook documents the 2021 composite \cite[p. 3]{findex2021codebook}. The 2024 dictionary labels code~0 as a combined category for no, unknown and refused responses \cite{findex2024merchant}. We interpret zero as the absence of a recorded digital merchant payment. The indicator alone cannot distinguish cash purchases from no purchases. Table~\ref{tab:cohort} reports cohort counts and weighted outcome rates.
 
-For 2024, we check the direct in-store digital payment question (\textit{fin25e2}) separately \cite{findex2024instore}. Among 1,335 cohort members, 564 answered yes, 762 answered no, one answered don't know, and eight had no recorded response. Of the 614 respondents with a positive composite indicator, 50 reported no in-store digital payment. The survey-weighted no share among the 1,326 valid yes/no responses was 57.61\%. This estimate refers to in-store digital payment participation in 2024.
+We separately analyze the 2024 item \textit{fin25e2}, which asks about using a card or mobile phone to pay for a purchase in a store \cite{findex2024instore}. Among 1,335 cohort members, 564 answered yes, 762 answered no, one answered don't know, and eight had no recorded response. Of the 614 respondents with a positive composite indicator, 50 reported no in-store digital payment. The survey-weighted no share among the 1,326 valid yes/no responses was 57.61\%. This estimate refers to in-store digital payment participation in 2024.
 
 Prevalence uses all 2,172 cohort members. Models require a reported education level and an explicit yes or no on debit-card possession. One 2021 respondent refused the education item and four either did not know or refused to report whether they had a debit card. These five distinct respondents had $Y=1$. We preserve their response states in preprocessing and exclude them from model fitting and evaluation. All 1,335 respondents in the 2024 cohort meet the two response requirements. The repository reports counts by raw response code and weighted shares by wave for selected predictors. The other financial and receipt flags indicate a recorded affirmative response or channel. A zero on those flags can also reflect a skip or an uncertain response.
 
@@ -124,7 +124,7 @@ To avoid direct overlap with the outcome, utility payment indicators (\textit{pa
 \end{itemize}
 
 \subsection{Predictive Modeling, Calibration, and Explanations}
-We compare survey-weighted linear logit, spline logit with categorical education and income, regularized XGBoost \cite{chen2016}, LightGBM \cite{ke2017}, and a calibrated stack of spline logit, XGBoost, LightGBM, and ExtraTrees \cite{geurts2006}. Simple comparators use training prevalence alone, debit-card status alone, demographics plus debit-card status, or additive spline logit on the main effects. A logit using only survey wave is included in pooled evaluation. The pipeline fixes specifications before fitting. We retain the original pooled split assignments and exclude the five incomplete-response records within their assigned partitions, yielding 1,734 development and 433 holdout respondents. All model and ablation comparisons use the same 15 development folds, with five folds repeated three times and stratified by survey wave and outcome. Scaling, spline construction, stacking, and calibration are fitted inside each training partition. Thresholded scores use 0.50.
+In our benchmark, we fit survey-weighted linear logit, spline logit with categorical education and income, regularized XGBoost, LightGBM, and a calibrated stack of spline logit, XGBoost, LightGBM and ExtraTrees. The original algorithm papers describe XGBoost \cite{chen2016}, LightGBM \cite{ke2017}, and ExtraTrees \cite{geurts2006}. Simple comparators use training prevalence alone, debit-card status alone, demographics plus debit-card status, or additive spline logit on the main effects. A logit using only survey wave is included in pooled evaluation. The pipeline fixes specifications before fitting. We retain the original pooled split assignments and exclude the five incomplete-response records within their assigned partitions, yielding 1,734 development and 433 holdout respondents. All model and ablation comparisons use the same 15 development folds, with five folds repeated three times and stratified by survey wave and outcome. Scaling, spline construction, stacking, and calibration are fitted inside each training partition. Thresholded scores use 0.50.
 
 The primary temporal evaluation fits models on the 2021 development respondents and evaluates the full 2024 cohort. The diagnostic in the reverse direction matches the forward training size by subsampling the 2024 development respondents while preserving their outcome proportions. It evaluates the full 2021 cohort. Temporal models exclude wave indicators and their interactions. Pooled and temporal estimates describe separate prediction tasks whose evaluation samples can overlap. The present benchmark reuses public data and specifications that were examined during earlier development, so the estimates are retrospective.
 
@@ -184,7 +184,14 @@ Stacked + Platt Cal & 0.8421 & 0.8577 & 0.1609 & 0.0572 \\
 \section{Empirical Results}
 
 \subsection{Forward Transfer and Pooled Evaluation}
-In forward transfer from 2021 to 2024, weighted ROC AUC was 0.8088 for XGBoost and 0.8082 for linear logit. The paired AUC difference was $0.0007$ (approximate 95\% interval $[-0.0074,0.0083]$). LightGBM had a forward AUC of 0.8124, with a difference of $0.0042$ against linear logit ($[-0.0049,0.0130]$). Its weighted Brier score was 0.1798 versus 0.1869 for linear logit (paired difference $-0.0071$, interval $[-0.0125,-0.0016]$). XGBoost's forward average precision was 0.8357 versus 0.8432 for linear logit. The AUC intervals leave an advantage over linear logit uncertain. The reverse diagnostic uses the earlier wave as the target.
+In forward transfer from 2021 to 2024, weighted ROC AUC was 0.8088 for XGBoost and 0.8082 for linear logit. The paired AUC difference was $0.0007$ (approximate 95\% interval $[-0.0074,0.0083]$). LightGBM had a forward AUC of 0.8124, with a difference of $0.0042$ against linear logit ($[-0.0049,0.0130]$). Its weighted Brier score was 0.1798 versus 0.1869 for linear logit (paired difference $-0.0071$, interval $[-0.0125,-0.0016]$). XGBoost's forward average precision was 0.8357 versus 0.8432 for linear logit. The AUC intervals leave an advantage over linear logit uncertain. Fig.~\ref{fig:forward_comparison} shows the paired comparisons. The reverse diagnostic uses the earlier wave as the target.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{forward_model_comparison.png}
+\caption{Weighted 2021-to-2024 differences relative to linear logistic regression for two tree models. Bars show approximate paired 95\% bootstrap intervals using the same evaluation respondents. Higher ROC AUC and lower Brier score indicate better performance.}
+\label{fig:forward_comparison}
+\end{figure}
 
 In forward transfer, debit-card status alone yielded AUC 0.7051 and adding demographics raised AUC to 0.7780. The additive spline logit without engineered interactions reached AUC 0.8082 and average precision 0.8448.
 
@@ -288,10 +295,12 @@ Unweighted frequency ($n=562$): Read SMS OR & $2.15$ & $0.013$ \\
 \end{table}
 
 \subsection{2024 Connectivity Tracker, Usage Frequency, and Merchant Refusal}
+Fig.~\ref{fig:econ_2024} shows the connectivity responses and residence contrasts.
+
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.90\textwidth]{econ_2024_literacy_and_urban_gap.png}
-\caption{A. 2024 connectivity responses among valid respondents. The phone PIN item applies to respondents with a phone lock. B. Raw and standardized wave contrasts by residence in the model sample.}
+\caption{A. 2024 connectivity responses among valid respondents. The phone PIN item applies to respondents with a phone lock. B. Raw and standardized wave contrasts by residence in the model sample. The adjusted urban-minus-rural difference is shown with its approximate simultaneous 95\% interval.}
 \label{fig:econ_2024}
 \end{figure*}
 The 2024 tracker analysis uses distinct categories for questionnaire skips, explicit negatives, and unknown responses. Adding tracker items to the core XGBoost predictors increased mean cross-validated AUC from 0.8297 to 0.8361 in development ($n=1,069$). On the 2024 holdout ($n=266$), AUC rose from 0.8219 to 0.8409, with a paired difference of $0.0190$ (approximate 95\% interval $[-0.0038,0.0448]$). The paired changes in average precision, Brier score, and ECE also had intervals spanning zero. These estimates leave the incremental predictive value of the tracker items uncertain.

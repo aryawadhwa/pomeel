@@ -19,6 +19,7 @@ from response_sensitivity import run_response_sensitivity
 from econometrics import run_full_econometric_suite
 from explainability import (
     generate_econometric_figures,
+    generate_forward_comparison_figure,
     generate_interactions_and_calibration_figure,
     run_shap_analysis,
 )
@@ -220,6 +221,7 @@ def main(*, econometrics_only=False):
     pd.concat([forward_intervals, holdout_intervals], ignore_index=True).to_csv(
         'figures/predictive_comparison_intervals.csv', index=False,
     )
+    generate_forward_comparison_figure(output_dir='figures')
 
     cal_df = compute_calibration_curve_data(
         data['y_test'],

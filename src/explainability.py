@@ -12,6 +12,7 @@ from typing import Dict, Any
 
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+from matplotlib.ticker import MaxNLocator
 import numpy as np
 import pandas as pd
 import shap
@@ -348,6 +349,36 @@ def generate_interactions_and_calibration_figure(
     plt.close()
 
 
+def generate_forward_comparison_figure(output_dir='figures'):
+    intervals = pd.read_csv(os.path.join(output_dir, 'predictive_comparison_intervals.csv'))
+    models = {'Regularized XGBoost': 'XGBoost', 'Regularized LightGBM': 'LightGBM'}
+    forward = intervals.loc[
+        intervals['Evaluation'].eq('Primary forward')
+        & intervals['Reference'].eq('Plain Linear Logit')
+    ].set_index(['Metric', 'Model'])
+    fig, axes = plt.subplots(1, 2, figsize=(9, 2.7), sharey=True, layout='constrained')
+    rows = [1, 0]
+    for ax, metric, label in zip(axes, ['ROC_AUC', 'Brier_Score'], ['ROC AUC', 'Brier score']):
+        results = forward.loc[metric].loc[list(models)]
+        points = results['Difference_vs_Reference']
+        limits = np.vstack([
+            points - results['Difference_CI_Low'],
+            results['Difference_CI_High'] - points,
+        ])
+        ax.axvline(0, color='#666666', linestyle='--', linewidth=1)
+        ax.errorbar(points, rows, xerr=limits, fmt='o', color='#1f4e78',
+                    capsize=4, linewidth=1.5, markersize=5)
+        ax.set_yticks(rows, labels=list(models.values()))
+        ax.set_ylim(-0.5, 1.5)
+        ax.set_xlabel(f'{label} difference')
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=4))
+        ax.spines[['top', 'right', 'left']].set_visible(False)
+        ax.tick_params(axis='y', length=0)
+    fig.savefig(os.path.join(output_dir, 'forward_model_comparison.png'),
+                dpi=300, bbox_inches='tight')
+    plt.close(fig)
+
+
 def generate_econometric_figures(
     capable_df: pd.DataFrame,
     raw_capable_2024: pd.DataFrame,
@@ -539,11 +570,22 @@ def generate_econometric_figures(
         ax2.set_xticklabels([f'Urban Capable Adults\n(n = {(capable_df["is_urban"]==1).sum()})', f'Rural Capable Adults\n(n = {(capable_df["is_urban"]==0).sum()})'], fontsize=10.5, fontweight='bold')
         ax2.set_ylim(0, 98)
         ax2.set_ylabel('Weighted digital merchant payment nonuse (%)', fontsize=10, fontweight='bold')
+        residence_tests = pd.read_csv(os.path.join(output_dir, 'subgroup_wave_contrast_tests.csv'))
+        contrast = residence_tests.loc[
+            residence_tests['Group_A'].eq('Urban') & residence_tests['Group_B'].eq('Rural')
+        ].iloc[0]
         ax2.set_title('B. Wave Differences by Residence', fontsize=12, fontweight='bold', pad=10)
+        ax2.text(
+            0.5, -0.22,
+            f'Adjusted urban minus rural change: {contrast.Difference_pp:+.1f} pp\n'
+            f'Approx. simultaneous 95% interval: '
+            f'[{contrast.Simultaneous_CI_Low_pp:.1f}, {contrast.Simultaneous_CI_High_pp:.1f}] pp',
+            transform=ax2.transAxes, ha='center', va='top', fontsize=9.5,
+        )
         ax2.grid(axis='y', linestyle='--', alpha=0.35)
         ax2.spines['top'].set_visible(False)
         ax2.spines['right'].set_visible(False)
-        ax2.legend(loc='upper right', frameon=True, facecolor='white')
+        ax2.legend(loc='upper center', ncol=2, frameon=True, facecolor='white')
 
         plt.tight_layout()
         plt.savefig(os.path.join(output_dir, 'econ_2024_literacy_and_urban_gap.png'), dpi=300, bbox_inches='tight')
