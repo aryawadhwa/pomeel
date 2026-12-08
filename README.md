@@ -37,3 +37,5 @@ The old phase materials and drafts are available in Git history. Build the curre
 The split manifest hashes sorted zero-based cohort positions as little-endian 64-bit integers. Fold-score hashes use positions within the corresponding development dataset. [Pooled fold scores](figures/cv_fold_scores.csv) · [Tracker fold scores](figures/tracker_2024_fold_scores.csv)
 
 The gap decomposition reports the observed difference, covariate composition, and model residual in percentage points for pooled and group-specific logit references. The results record the number of attempted and usable bootstrap draws. [Gap decomposition](figures/decomposition_results.csv)
+
+Weighted logit coefficient intervals use respondent-level score linearization within each survey wave. Rescaling all weights by the same factor leaves the odds ratios, standard errors, and intervals unchanged. TreeSHAP summaries describe unweighted holdout attributions on the fitted model's log-odds scale. [Odds ratios](figures/logit_odds_ratios.csv) · [Age and covariate sensitivity](figures/robustness_age_and_endogeneity.csv)

@@ -34,6 +34,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, SplineTransformer, StandardScaler
 from xgboost import XGBClassifier
 from preprocessor import FEATURE_BLOCKS, RAW_MAIN_EFFECTS_COLS
+from survey_inference import weighted_logit_summary
 
 set_config(enable_metadata_routing=True)
 
@@ -176,6 +177,7 @@ def train_logistic_baseline(
     y_test: np.ndarray,
     w_train: np.ndarray = None,
     w_test: np.ndarray = None,
+    waves_train: np.ndarray = None,
 ) -> Dict[str, Any]:
     """
     Fits a non-collinear survey-weighted GLM Binomial (Logit) baseline
@@ -187,25 +189,15 @@ def train_logistic_baseline(
 
     X_tr_glm = sm.add_constant(X_train[glm_cols])
 
-    glm_model = sm.GLM(
-        y_train,
-        X_tr_glm,
-        family=sm.families.Binomial(),
-        freq_weights=w_train if w_train is not None else None,
+    if waves_train is None:
+        waves_train = X_train.get('wave_2024', pd.Series(0, index=X_train.index)).to_numpy()
+    glm_res, coefficients = weighted_logit_summary(
+        X_tr_glm, y_train, w_train if w_train is not None else np.ones(len(y_train)), waves_train,
     )
-    glm_res = glm_model.fit(cov_type='HC1')
-
-    params = glm_res.params
-    conf = glm_res.conf_int()
-    odds_ratios = pd.DataFrame(
-        {
-            'Coefficient': params,
-            'Std_Error': glm_res.bse,
-            'p_value': glm_res.pvalues,
-            'Odds_Ratio': np.exp(np.clip(params, -20, 20)),
-            'CI_lower': np.exp(np.clip(conf[0], -20, 20)),
-            'CI_upper': np.exp(np.clip(conf[1], -20, 20)),
-        }
+    odds_ratios = coefficients[['Coefficient', 'Std_Error', 'p_value']].assign(
+        Odds_Ratio=np.exp(coefficients['Coefficient']),
+        CI_lower=np.exp(coefficients['CI_Low']),
+        CI_upper=np.exp(coefficients['CI_High']),
     )
 
     # Fit Spline + One-Hot Logistic Regression for predictive benchmark

@@ -143,7 +143,7 @@ def main():
     logit_res = train_logistic_baseline(
         data['X_train'], data['y_train'],
         data['X_test'], data['y_test'],
-        data['w_train'], data['w_test'],
+        data['w_train'], data['w_test'], waves_train=wave_train,
     )
     xgb_res = train_model_with_postprocessing(
         lambda: make_xgb_classifier(42),

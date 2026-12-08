@@ -152,8 +152,8 @@ def run_shap_analysis(
 
     ax.set_xlim(0, top15['Mean_Absolute_SHAP'].max() * 1.18)
     ax.tick_params(axis='both', labelsize=10.5)
-    ax.set_xlabel('Mean |SHAP Value| (Impact on Cash Reliance Log Odds)', fontsize=11, fontweight='bold')
-    ax.set_title('Top 15 Drivers of the "Capable but Cash" Paradox (TreeSHAP)', fontsize=12.5, fontweight='bold', pad=10)
+    ax.set_xlabel('Mean absolute attribution (predicted log odds)', fontsize=11, fontweight='bold')
+    ax.set_title('Top 15 TreeSHAP Attributions on the Pooled Holdout', fontsize=12.5, fontweight='bold', pad=10)
     ax.grid(axis='x', linestyle='--', alpha=0.35)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -168,12 +168,12 @@ def run_shap_analysis(
     fig = plt.figure(figsize=(11, 7.5))
     shap.plots.beeswarm(shap_pretty, max_display=14, show=False)
     ax = plt.gca()
-    ax.set_title('How Features Push Predictions: Digital Pay vs. Cash Reliance (TreeSHAP)', fontsize=13, fontweight='bold', pad=16)
-    ax.set_xlabel('SHAP Value   |   ← Pushes Toward Digital Pay       Pushes Toward Cash Reliance →', fontsize=10.5, fontweight='bold')
+    ax.set_title('Direction of TreeSHAP Attributions', fontsize=13, fontweight='bold', pad=16)
+    ax.set_xlabel('Attribution to predicted log odds of nonparticipation', fontsize=10.5, fontweight='bold')
     plt.savefig(os.path.join(output_dir, 'shap_summary_beeswarm.png'), dpi=300, bbox_inches='tight')
     plt.close()
 
-    # 3. Honest Age Dependence Curve with 95% Binned Confidence Band (split by Wave)
+    # 3. Age attributions and binned holdout means
     age_idx = feature_names.index('age')
     cash_idx_col = feature_names.index('cash_inflow_intensity') if 'cash_inflow_intensity' in feature_names else 0
     ages = X_test['age'].values
@@ -185,38 +185,21 @@ def run_shap_analysis(
     cbar = plt.colorbar(sc, ax=ax)
     cbar.set_label('Cash Inflow Intensity (0 to 3 Channels)', fontsize=10, fontweight='bold')
 
-    bins = np.arange(15, 70, 6)
-    bin_centers, bin_means, bin_ci = [], [], []
-    for b0, b1 in zip(bins[:-1], bins[1:]):
-        m = (ages >= b0) & (ages < b1)
-        if m.sum() >= 5:
-            bin_centers.append((b0 + b1) / 2)
-            bin_means.append(age_shap[m].mean())
-            bin_ci.append(1.96 * age_shap[m].std(ddof=1) / np.sqrt(m.sum()))
-    bin_centers = np.array(bin_centers)
-    bin_means = np.array(bin_means)
-    bin_ci = np.array(bin_ci)
+    # Use six-year bins covering the observed ages and show means where at least five rows contribute.
+    bins = np.arange(15, ages.max() + 7, 6)
+    bin_centers, bin_means = [], []
+    for lower, upper in zip(bins[:-1], bins[1:]):
+        member = (ages >= lower) & (ages < upper)
+        if member.sum() >= 5:
+            bin_centers.append(ages[member].mean())
+            bin_means.append(age_shap[member].mean())
 
-    ax.fill_between(bin_centers, bin_means - bin_ci, bin_means + bin_ci, color='#111111', alpha=0.14, label='95% CI of Binned Mean')
-    ax.plot(bin_centers, bin_means, color='#111111', linewidth=2.4, marker='o', markersize=5, label='Binned Mean SHAP Trend')
-
+    ax.plot(bin_centers, bin_means, 'o', color='#111111', markersize=6, label='Bin mean (at least 5 respondents)')
     ax.axhline(0, color='#666666', linestyle=':', linewidth=1.2)
-    ax.axvline(40, color='#b2182b', linestyle='--', linewidth=1.5, label='Cohort Boundary (Age 40)')
-    ax.axvspan(40, max(ages.max() + 2, 42), color='#b2182b', alpha=0.05)
-    ax.text(
-        41.5,
-        age_shap.min() * 0.78,
-        'Age 40+ respondents',
-        color='#b2182b',
-        fontsize=9.2,
-        fontweight='bold',
-        va='center',
-        bbox=dict(boxstyle='round,pad=0.35', facecolor='white', edgecolor='#b2182b', alpha=0.92),
-    )
-
-    ax.set_xlabel('Respondent Age (Years)', fontsize=11, fontweight='bold')
-    ax.set_ylabel('SHAP Impact on Cash Reliance (Log Odds)', fontsize=11, fontweight='bold')
-    ax.set_title('Age Dependence Curve in Cash Reliance (TreeSHAP with 95% Binned CI)', fontsize=13, fontweight='bold', pad=12)
+    ax.axvline(40, color='#b2182b', linestyle='--', linewidth=1.5, label='Age subgroup cutoff (40)')
+    ax.set_xlabel('Respondent age (years)', fontsize=11, fontweight='bold')
+    ax.set_ylabel('Age attribution (predicted log odds)', fontsize=11, fontweight='bold')
+    ax.set_title('Age Attributions on the Pooled Holdout', fontsize=13, fontweight='bold', pad=12)
     ax.grid(linestyle='--', alpha=0.3)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -225,7 +208,7 @@ def run_shap_analysis(
     plt.savefig(os.path.join(output_dir, 'shap_dependence_age.png'), dpi=300, bbox_inches='tight')
     plt.close()
 
-    # 3b. Wave Comparison Bar Chart (2021 vs 2024 Barrier Shift)
+    # 3b. Attributions by survey wave from the same fitted model
     if 'wave_2024' in X_test.columns and len(X_test['wave_2024'].unique()) > 1:
         mask_21 = (X_test['wave_2024'] == 0).values
         mask_24 = (X_test['wave_2024'] == 1).values
@@ -239,8 +222,8 @@ def run_shap_analysis(
 
         y_pos = np.arange(len(wave_df))
         fig, ax = plt.subplots(figsize=(10.5, 6.4))
-        b21 = ax.barh(y_pos - 0.19, wave_df['SHAP_2021'], height=0.36, label='2021 Wave (Pre-Soundbox)', color='#8c8c8c')
-        b24 = ax.barh(y_pos + 0.19, wave_df['SHAP_2024'], height=0.36, label='2024 Wave (Soundbox Era)', color='#1f4e78')
+        b21 = ax.barh(y_pos - 0.19, wave_df['SHAP_2021'], height=0.36, label='2021 holdout', color='#8c8c8c')
+        b24 = ax.barh(y_pos + 0.19, wave_df['SHAP_2024'], height=0.36, label='2024 holdout', color='#1f4e78')
         for bar in b21:
             v = bar.get_width()
             ax.text(v + 0.01, bar.get_y() + bar.get_height() / 2, f'{v:.2f}', va='center', fontsize=8.5, color='#555555')
@@ -251,8 +234,8 @@ def run_shap_analysis(
         ax.set_yticks(y_pos)
         ax.set_yticklabels(wave_df['Label'], fontsize=10)
         ax.set_xlim(0, max(wave_df['SHAP_2021'].max(), wave_df['SHAP_2024'].max()) * 1.15)
-        ax.set_xlabel('Mean |SHAP Value| (Impact on Cash Reliance)', fontsize=11, fontweight='bold')
-        ax.set_title('Temporal Shift in Drivers: Global Findex 2021 vs. 2024 (TreeSHAP)', fontsize=13, fontweight='bold', pad=12)
+        ax.set_xlabel('Mean absolute attribution (predicted log odds)', fontsize=11, fontweight='bold')
+        ax.set_title('Pooled-Model TreeSHAP Attributions by Wave', fontsize=13, fontweight='bold', pad=12)
         ax.grid(axis='x', linestyle='--', alpha=0.35)
         ax.spines['top'].set_visible(False)
         ax.spines['right'].set_visible(False)
@@ -288,13 +271,13 @@ def run_shap_analysis(
 
     plt.figure(figsize=(10, 5.5))
     shap.plots.waterfall(shap_pretty[cash_idx], max_display=10, show=False)
-    plt.title(f'Case Study A: Cash-Reliant Archetype — Predicted P(Cash) = {pred_probs[cash_idx]:.1%}', fontsize=12.5, fontweight='bold', pad=14)
+    plt.title(f'Highest holdout prediction: P(nonparticipation) = {pred_probs[cash_idx]:.1%}', fontsize=12.5, fontweight='bold', pad=14)
     plt.savefig(os.path.join(output_dir, 'shap_waterfall_cash_case.png'), dpi=300, bbox_inches='tight')
     plt.close()
 
     plt.figure(figsize=(10, 5.5))
     shap.plots.waterfall(shap_pretty[digital_idx], max_display=10, show=False)
-    plt.title(f'Case Study B: Digital Adopter Archetype — Predicted P(Cash) = {pred_probs[digital_idx]:.1%}', fontsize=12.5, fontweight='bold', pad=14)
+    plt.title(f'Lowest holdout prediction: P(nonparticipation) = {pred_probs[digital_idx]:.1%}', fontsize=12.5, fontweight='bold', pad=14)
     plt.savefig(os.path.join(output_dir, 'shap_waterfall_digital_case.png'), dpi=300, bbox_inches='tight')
     plt.close()
 

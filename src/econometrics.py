@@ -2,7 +2,7 @@
 Econometric & Behavioral Audit Suite:
 1. Weighted prevalence and standardized probability contrasts
 2. Weighted logit gap decomposition and reference-model sensitivity
-3. Subgroup Heterogeneity, Carded Sub-Cohort Isolation & Endogeneity / Age Tests
+3. Subgroup Heterogeneity, Carded Sub-Cohort Isolation & Covariate / Age Sensitivity
 4. 2024 Digital Connectivity Tracker Deep-Dive (Smartphone con9, English SMS con15, PIN con19),
    Intensive-Margin Payment Frequency (fin25e3), Merchant Refusal Logit (fin25e4==1),
    and Cash-Reliant Behavioral Archetypes.
@@ -27,6 +27,8 @@ import shap
 from models import development_cv_folds, make_xgb_classifier, paired_weighted_intervals, score_development_folds
 from preprocessor import TRACKER_ITEMS, TRACKER_SKILL_ROUTES, WAGE_CHANNEL_LABELS, tracker_response_states
 
+from survey_inference import respondent_se, weighted_logit_summary
+
 warnings.filterwarnings('ignore')
 
 CORE_GLM_FEATURES: List[str] = [
@@ -46,17 +48,6 @@ CORE_GLM_FEATURES: List[str] = [
     'emergency_possible',
     'emergency_not_difficult',
 ]
-
-
-def _respondent_se(influence: np.ndarray, waves: np.ndarray) -> float:
-    """Linearized standard error treating respondents as independent within waves."""
-    variance = 0.0
-    for wave in np.unique(waves):
-        values = influence[waves == wave]
-        if len(values) < 2:
-            raise ValueError('Variance estimation requires at least two respondents per wave')
-        variance += len(values) * np.var(values, ddof=1)
-    return float(np.sqrt(variance))
 
 
 def _fit_weighted_logit_ame(df: pd.DataFrame, feature_cols: List[str], target_col: str = 'no_digital_merchant_payment') -> pd.DataFrame:
@@ -127,7 +118,7 @@ def _fit_weighted_logit_ame(df: pd.DataFrame, feature_cols: List[str], target_co
         gradient_mean = np.average(gradient, axis=0, weights=w)
         influence = scores @ np.linalg.solve(information, gradient_mean)
         influence += w * (individual - estimate) / w.sum()
-        se = _respondent_se(influence, waves)
+        se = respondent_se(influence, waves)
         z = estimate / se
         half_width = norm.ppf(0.975) * se
         rows.append((col, estimate, se, z, 2 * norm.sf(abs(z)), estimate - half_width, estimate + half_width))
@@ -144,7 +135,7 @@ def run_weighted_prevalence(capable_df: pd.DataFrame, output_dir: str = 'figures
         y = group[target].to_numpy(dtype=float)
         rate = np.average(y, weights=w)
         influence = w * (y - rate) / w.sum()
-        se = _respondent_se(influence, group['survey_wave'].to_numpy())
+        se = respondent_se(influence, group['survey_wave'].to_numpy())
         summaries.append((str(label), len(group), int(y.sum()), w.sum(), w.sum() ** 2 / (w @ w), rate, se))
 
     table = pd.DataFrame(summaries, columns=['Population', 'N', 'N_No_Digital_Payment', 'Weight_Sum', 'Kish_Effective_N', 'Estimate', 'SE_Approx'])
@@ -316,11 +307,7 @@ def run_subgroup_heterogeneity(capable_df: pd.DataFrame, output_dir: str = 'figu
 
 
 def run_age_and_endogeneity_tests(capable_df: pd.DataFrame, output_dir: str = 'figures') -> pd.DataFrame:
-    """
-    1. Formally tests linear age vs. piecewise hinge at age 40 vs. quadratic age^2.
-    2. Runs endogeneity sensitivity check excluding financial-depth instruments
-       (has_debit_card, saved_any, borrowed_any).
-    """
+    """Compare age specifications and report sensitivity to financial-depth controls."""
     os.makedirs(output_dir, exist_ok=True)
     df = capable_df.copy()
     w = df['wgt'].astype(float).values
@@ -333,59 +320,44 @@ def run_age_and_endogeneity_tests(capable_df: pd.DataFrame, output_dir: str = 'f
     X_quad = X_lin.copy()
     X_quad['age_sq'] = df['age'].astype(float) ** 2
 
-    m_lin = sm.GLM(y, X_lin, family=sm.families.Binomial(), freq_weights=w).fit(cov_type='HC1')
-    m_hinge = sm.GLM(y, X_hinge, family=sm.families.Binomial(), freq_weights=w).fit(cov_type='HC1')
-    m_quad = sm.GLM(y, X_quad, family=sm.families.Binomial(), freq_weights=w).fit(cov_type='HC1')
+    waves = df['survey_wave'].to_numpy()
+    rows = []
+    for label, term, design in [
+        ('Linear age', 'age', X_lin),
+        ('Age hinge at 40', 'age_post40_hinge', X_hinge),
+        ('Quadratic age', 'age_sq', X_quad),
+    ]:
+        fit, summary = weighted_logit_summary(design, y, w, waves)
+        coefficient = summary.loc[term]
+        rows.append({
+            'Check': label,
+            'Term': term,
+            'Coef_or_AME': coefficient['Coefficient'],
+            'Std_Err': coefficient['Std_Error'],
+            'p_value': coefficient['p_value'],
+            'CI_Low': coefficient['CI_Low'],
+            'CI_High': coefficient['CI_High'],
+            'Weighted_Mean_LogLik': fit.llf / len(df),
+        })
 
-    rows = [
-        {
-            'Check': 'Age Spec 1: Linear Age',
-            'Term': 'age',
-            'Coef_or_AME': float(m_lin.params['age']),
-            'Std_Err': float(m_lin.bse['age']),
-            'p_value': float(m_lin.pvalues['age']),
-            'LogLik': float(m_lin.llf),
-        },
-        {
-            'Check': 'Age Spec 2: Hinge at 40',
-            'Term': 'max(0, age - 40)',
-            'Coef_or_AME': float(m_hinge.params['age_post40_hinge']),
-            'Std_Err': float(m_hinge.bse['age_post40_hinge']),
-            'p_value': float(m_hinge.pvalues['age_post40_hinge']),
-            'LogLik': float(m_hinge.llf),
-        },
-        {
-            'Check': 'Age Spec 3: Quadratic Age^2',
-            'Term': 'age^2',
-            'Coef_or_AME': float(m_quad.params['age_sq']),
-            'Std_Err': float(m_quad.bse['age_sq']),
-            'p_value': float(m_quad.pvalues['age_sq']),
-            'LogLik': float(m_quad.llf),
-        },
-    ]
-
-    # Endogeneity Sensitivity: Full vs. Exogenous-Only (excluding debit card, saved, borrowed)
-    exog_cols = [c for c in base_cols if c not in {'has_debit_card', 'saved_any', 'borrowed_any'}]
+    depth_controls = {'has_debit_card', 'saved_any', 'borrowed_any'}
+    reduced_cols = [c for c in base_cols if c not in depth_controls]
     ame_full = _fit_weighted_logit_ame(df, base_cols).set_index('Feature')
-    ame_exog = _fit_weighted_logit_ame(df, exog_cols).set_index('Feature')
+    ame_reduced = _fit_weighted_logit_ame(df, reduced_cols).set_index('Feature')
     contrasts = [c for c in ame_full.index if c.startswith(('educ_', 'inc_q_'))]
     for feat in ['female', *contrasts, 'wage_cash', 'wage_bank', 'ag_cash', 'age', 'is_urban']:
-        rows.append({
-            'Check': 'Endogeneity Sensitivity (Full AME)',
-            'Term': feat,
-            'Coef_or_AME': float(ame_full.loc[feat, 'AME_dy_dx']),
-            'Std_Err': float(ame_full.loc[feat, 'Std_Err']),
-            'p_value': float(ame_full.loc[feat, 'p_value']),
-            'LogLik': float(m_lin.llf),
-        })
-        rows.append({
-            'Check': 'Endogeneity Sensitivity (No Depth Vars AME)',
-            'Term': feat,
-            'Coef_or_AME': float(ame_exog.loc[feat, 'AME_dy_dx']),
-            'Std_Err': float(ame_exog.loc[feat, 'Std_Err']),
-            'p_value': float(ame_exog.loc[feat, 'p_value']),
-            'LogLik': np.nan,
-        })
+        for label, estimates in [('Full controls', ame_full), ('Without financial-depth controls', ame_reduced)]:
+            contrast = estimates.loc[feat]
+            rows.append({
+                'Check': label,
+                'Term': feat,
+                'Coef_or_AME': contrast['AME_dy_dx'],
+                'Std_Err': contrast['Std_Err'],
+                'p_value': contrast['p_value'],
+                'CI_Low': contrast['CI_Low'],
+                'CI_High': contrast['CI_High'],
+                'Weighted_Mean_LogLik': np.nan,
+            })
 
     out = pd.DataFrame(rows)
     out.to_csv(os.path.join(output_dir, 'robustness_age_and_endogeneity.csv'), index=False)
@@ -627,7 +599,7 @@ def run_full_econometric_suite(
     print("\n[Econometrics 3/6] Running Subgroup Heterogeneity AMEs (Urban/Rural, Gender, Age)...")
     hetero = run_subgroup_heterogeneity(capable_df, output_dir=output_dir)
 
-    print("[Econometrics 4/6] Running Age Nonlinearity & Endogeneity Sensitivity Checks...")
+    print("[Econometrics 4/6] Running age and covariate sensitivity checks...")
     robustness = run_age_and_endogeneity_tests(capable_df, output_dir=output_dir)
 
     print("[Econometrics 5/6] Auditing Carded Sub-Cohort (has_debit_card == 1) & Cash-Reliant Archetypes...")

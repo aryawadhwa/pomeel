@@ -176,7 +176,7 @@ The tracker comparison keeps the 2024 development and holdout respondents from t
 \subsection{Weighted Estimation and Decomposition}
 We fit logistic regressions with the released survey weights. For each binary predictor, we set its value to one and zero in turn for each respondent, holding the other predictors at their observed values. We average the difference in predicted probabilities using the survey weights. We model education and income quintile as categorical predictors and compare each level with level one. For age, we average the derivative of predicted probability with respect to age. The contrasts are adjusted associations standardized to the covariate distribution of the estimation sample.
 
-The public files contain final weights and lack primary sampling unit, sampling-stratum, and replicate weight fields. Approximate 95\% intervals for prevalence and probability contrasts use respondent-level linearization. It treats respondents as independent within survey wave and includes variation in the fitted coefficients and the standardization averages. We show prevalence interval sensitivity to doubling the estimated variance. We assess specification sensitivity by omitting selected financial depth controls and also report results restricted to debit card holders. An ordered logit describes 2024 frequency among respondents with a reported in-store frequency category.
+The public files contain final weights and lack primary sampling unit, sampling-stratum, and replicate weight fields. Approximate 95\% intervals for prevalence, weighted logit coefficients, and probability contrasts use respondent-level linearization, treating respondents as independent within survey wave. For coefficients, the estimator uses one weighted score per respondent and centers the resulting influences within wave. For probability contrasts it also includes variation in the standardization averages. We show prevalence interval sensitivity to doubling the estimated variance. We assess specification sensitivity by omitting selected financial-depth controls and also report results restricted to debit card holders. A separate unweighted ordered logit describes 2024 in-store frequency among respondents with a reported category and a valid text-reading response.
 
 For each comparison, the logit decomposition \cite{fairlie2005,yun2004} computes the difference in weighted mean predicted probabilities between the two observed covariate distributions under a common reference model. This is the composition component. Subtracting it from the observed rate gap gives the model residual. The main reference pools the two groups without a group indicator. We also fit a separate reference in each group and apply each reference to both groups. The models use the core logit covariates, omitting emergency-funds availability because all five 2024 respondents coded as lacking it had $Y=1$. The gender comparison replaces the gender indicator with a wave indicator. We use 1,000 respondent-level bootstrap draws within comparison group and survey wave, retain the original weights, and refit all three references on the same draws. The percentile intervals are approximate and pointwise. All components are descriptive and depend on the model and the measured covariates.
 
@@ -232,7 +232,9 @@ In forward transfer, debit-card status alone yielded AUC 0.7051 and adding demog
 On the shared development folds, XGBoost AUC increased from 0.7242 for the demographic block to 0.7606 with income channels, 0.7949 with financial depth, and 0.8496 with the complete predictors. The additive spline logit scored 0.8494 in development and 0.8358 on the pooled holdout. On that holdout, the calibrated stack scored 0.8426 versus 0.8359 for linear logit (paired difference $0.0067$, interval $[-0.0070,0.0199]$). Holdout ECE was 0.0403 for linear logit and 0.0156 for the constant-prevalence baseline, whose AUC was 0.5000. The stack's subgroup holdout AUCs were 0.8747 for women, 0.8257 for men, and 0.7606 for respondents aged 40 or more ($n=100$). These subgroup estimates are descriptive.
 
 \subsection{TreeSHAP Attributions, Interactions, and Calibration}
-Fig.~\ref{fig:shap_global} and Table~\ref{tab:shap_or} compare mean absolute TreeSHAP values against weighted HC1 GLM Odds Ratios (OR). Debit card possession ranks first ($I_j = 0.9330$, $\text{OR} = 0.12, p < 10^{-34}$), followed by the education and income interaction ($0.3320$), active borrowing ($0.3169$, $\text{OR} = 0.39$), active saving ($0.2843$, $\text{OR} = 0.42$), bank inflow count ($0.1796$), bank deposited wages ($0.1745$, $\text{OR} = 0.42$), and female gender ($0.1455$, $\text{OR} = 1.95, p = 0.004$). Pairwise TreeSHAP interactions in Fig.~\ref{fig:shap_inter_cal}A show that debit card ownership compounds strongly with active saving ($0.158$), education by income ($0.141$), and borrowing ($0.072$), while Fig.~\ref{fig:shap_inter_cal}B shows average predicted and observed probabilities across quantile bins. Diagnostic directional beeswarm, age trajectory, wave shift, and individual waterfall plots are provided in the repository figures archive.
+Fig.~\ref{fig:shap_global} summarizes the unweighted mean absolute TreeSHAP values for the 435 pooled holdout respondents. These values describe attributions on the fitted XGBoost model's log-odds scale. Debit card possession ranked first ($0.9330$), followed by the education--income interaction ($0.3320$), borrowing ($0.3169$), and saving ($0.2843$). The largest pairwise attribution magnitudes involving debit card possession were with saving ($0.158$), the education--income interaction ($0.141$), and borrowing ($0.072$). The absolute magnitudes summarize model interactions and leave their direction unspecified. The reliability curves in Fig.~\ref{fig:shap_inter_cal}B compare weighted mean predicted and observed probabilities across quantile bins.
+
+Table~\ref{tab:shap_or} reports adjusted odds ratios from a separate weighted logit fitted on the pooled development sample. Debit card possession had an odds ratio of 0.12 (approximate 95\% interval 0.08--0.17). The female indicator's odds ratio of 1.95 (1.21--3.12) applies to the 2021 reference wave because the logit includes a gender-by-wave interaction. The urban-by-wave term is a ratio of conditional odds ratios. These are adjusted associations.
 
 \begin{figure}[t]
 \centering
@@ -249,26 +251,26 @@ Fig.~\ref{fig:shap_global} and Table~\ref{tab:shap_or} compare mean absolute Tre
 \end{figure*}
 
 \begin{table}[t]
-\caption{Top Predictors: TreeSHAP Importance and HC1 GLM Odds Ratios}
+\caption{Holdout TreeSHAP Attributions and Development-Sample Logit Odds Ratios}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabularx}{\columnwidth}{@{} c >{\raggedright\arraybackslash}X c r @{}}
 \toprule
-\textbf{Rank} & \textbf{Predictor} & \textbf{Mean $|$SHAP$|$} & \textbf{GLM OR ($p$ value)} \\
+\textbf{Rank} & \textbf{Predictor} & \textbf{Mean $|$SHAP$|$} & \textbf{OR [95\% CI]} \\
 \midrule
-1 & Owns Debit Card (\textit{fin2}) & 0.9330 & 0.12 ($p < 10^{-34}$) \\
-2 & Education $\times$ Income & 0.3320 & (interaction) \\
-3 & Any Borrowing & 0.3169 & 0.39 ($p < 10^{-9}$) \\
-4 & Any Saving & 0.2843 & 0.42 ($p < 10^{-5}$) \\
-5 & Bank Inflow Count & 0.1796 & (count) \\
-6 & Bank Wages & 0.1745 & 0.42 ($p < 10^{-6}$) \\
-7 & Female Gender & 0.1455 & 1.95 ($p = 0.004$) \\
-8 & Education Level & 0.1375 & 0.50 ($p < 10^{-9}$) \\
-9 & Income Quintile & 0.1305 & 0.75 ($p < 10^{-5}$) \\
-10 & Cash Inflow (Cash Wage) & 0.1067 & 2.22 ($p < 10^{-3}$) \\
-11 & Emergency Funds (\textit{fin24a}) & 0.1028 & 0.67 ($p = 0.006$) \\
-12 & Wave 2024 $\times$ Urban & 0.0852 & 0.42 ($p = 0.002$) \\
+1 & Owns Debit Card (\textit{fin2}) & 0.9330 & 0.12 [0.08, 0.17] \\
+2 & Education $\times$ Income & 0.3320 & -- \\
+3 & Any Borrowing & 0.3169 & 0.39 [0.28, 0.53] \\
+4 & Any Saving & 0.2843 & 0.42 [0.28, 0.63] \\
+5 & Bank Inflow Count & 0.1796 & -- \\
+6 & Bank Wages & 0.1745 & 0.42 [0.29, 0.62] \\
+7 & Female Gender & 0.1455 & 1.95 [1.21, 3.12] \\
+8 & Education Level & 0.1375 & 0.50 [0.40, 0.64] \\
+9 & Income Quintile & 0.1305 & 0.75 [0.66, 0.86] \\
+10 & Cash Inflow Count & 0.1067 & -- \\
+11 & Low Emergency Difficulty & 0.1028 & 0.67 [0.49, 0.92] \\
+12 & Wave 2024 $\times$ Urban & 0.0852 & 0.42 [0.23, 0.75] \\
 \bottomrule
 \end{tabularx}
 \label{tab:shap_or}
@@ -279,7 +281,7 @@ The weighted prevalence of $Y=1$ was 60.57\% in 2021 (approximate 95\% interval 
 \begin{enumerate}
     \item \textbf{Account versus cash wage receipt.} Among 789 recipients paid into an account or only in cash, 27.7\% of account recipients and 74.6\% of cash-only recipients had $Y=1$ (weighted). The pooled standardized account-minus-cash contrast was $-39.1$ pp (approximate 95\% interval $[-47.2,-31.0]$ pp). The wave-specific contrasts were $-23.2$ pp in 2021 ($n=224$) and $-45.3$ pp in 2024 ($n=565$). The full-cohort wage indicators in Fig.~\ref{fig:econ_ames} each compare one channel with the no-wage reference category.
     \item \textbf{Residence.} Separate within-residence models gave 2024 wave contrasts of $-9.8$ pp in the urban sample and $+3.2$ pp in the rural sample. These models standardize to their own samples.
-    \item \textbf{Age and specification sensitivity.} The age-40 hinge had $p = 0.695$ in the separate HC1 coefficient model. The standardized 2024 wave contrast was $+4.7$ pp for adults aged 40 or more and $-7.5$ pp for younger adults. The approximate interval for the older group was $[-5.1,14.4]$ pp. Omitting debit card, saving, and borrowing yielded contrasts of $-25.4$ pp for bank wages and $+11.8$ pp for cash wages.
+    \item \textbf{Age and specification sensitivity.} At age 40, the estimated change in the annual log-odds slope was $-0.0087$ (approximate 95\% interval $[-0.0573,0.0399]$). The standardized 2024 wave contrast was $+4.7$ pp for adults aged 40 or more and $-7.5$ pp for younger adults. The approximate interval for the older group was $[-5.1,14.4]$ pp. Omitting debit card, saving, and borrowing yielded contrasts of $-25.4$ pp for bank wages and $+11.8$ pp for cash wages.
     \item \textbf{Debit card access.} Debit card possession had a standardized contrast of $-39.4$ pp in 2021 and $-30.3$ pp in 2024 (approximate 2024 interval $[-37.1,-23.5]$ pp). Of the 1,210 respondents with $Y=1$, 549 held a debit card. Within the 1,435 cardholders, the weighted prevalence was 39.4\%, and the standardized contrast for bank wages was $-18.1$ pp.
     \item \textbf{Gap decomposition.} For the $5.76$ pp gap (2021 minus 2024), the pooled reference gives a composition component of $2.88$ pp (approximate 95\% interval $[-0.47,6.93]$) and a residual of $2.89$ pp ($[-0.94,6.47]$). Across references, the composition estimate ranges from $0.80$ to $4.65$ pp, and its interval spans zero for each reference. For the $14.87$ pp gap (women minus men), the pooled estimates are $7.74$ pp for composition ($[4.41,11.23]$) and $7.13$ pp for the residual ($[3.42,10.82]$). The gender composition estimates range from $3.30$ to $8.02$ pp, with an interval spanning zero when the reference is fitted on women only. Fig.~\ref{fig:econ_decomp} shows the pooled estimates.
 \end{enumerate}
@@ -307,7 +309,7 @@ The weighted prevalence of $Y=1$ was 60.57\% in 2021 (approximate 95\% interval 
 \toprule
 \textbf{Specification and Focal Predictor} & \textbf{Estimate} & \textbf{$p$ value} \\
 \midrule
-Age Hinge $\max(0, \text{age}-40)$ ($N=2,172$) & $-0.0087$ & $0.695$ \\
+Age Hinge $\max(0, \text{age}-40)$ ($N=2,172$) & $-0.0087$ & $0.725$ \\
 Age $\ge 40$ ($n=539$): Female & $+15.0$ pp & $0.002$ \\
 Age $\ge 40$ ($n=539$): Wave 2024 & $+4.7$ pp & $0.348$ \\
 No Depth Controls: Bank Wages & $-25.4$ pp & $<10^{-15}$ \\
@@ -317,8 +319,8 @@ Carded ($n=1,431$): Account Wages & $-18.1$ pp & $<10^{-6}$ \\
 2024 Tracker: Ever sent a message (\textit{con16}) & $-18.5$ pp & $<0.001$ \\
 2024 Tracker: Change phone PIN (\textit{con19}) & $-7.9$ pp & $0.040$ \\
 2024 Smartphone Only: Account Wages & $-21.0$ pp & $<10^{-6}$ \\
-Freq. (\textit{fin25e3}, $n=562$): Female OR & $0.69$ & $0.036$ \\
-Freq. (\textit{fin25e3}, $n=562$): Read SMS OR & $2.15$ & $0.013$ \\
+Unweighted frequency ($n=562$): Female OR & $0.69$ & $0.036$ \\
+Unweighted frequency ($n=562$): Read SMS OR & $2.15$ & $0.013$ \\
 \bottomrule
 \end{tabularx}
 \label{tab:econ_audit}
@@ -335,7 +337,7 @@ The 2024 tracker analysis uses distinct categories for questionnaire skips, expl
 
 The adjusted skill models use the valid yes/no respondents eligible for each item, with complete adjustment covariates. Findex asks about ever sending a message among respondents who report having read a message, and asks about changing the phone PIN or password without help among respondents with a phone lock \cite{findex2024text,findex2024pin}. The standardized contrasts were $-18.5$ pp for ever sending a message ($n=1,085$, approximate interval $[-28.4,-8.7]$ pp) and $-7.9$ pp for changing the phone PIN without help ($n=1,138$ out of 1,139 eligible, $[-15.3,-0.4]$ pp). These are exploratory associations in separately defined samples. Among 1,276 smartphone users, 53.16\% had $Y=1$.
 
-In the separate ordered logit ($n=562$), the estimated cumulative odds ratios for higher in-store digital payment frequency were 0.69 for women and 2.15 for respondents who reported reading text messages. The merchant-reason regression uses 711 respondents with substantive responses and $Y=1$. This selected sample limits inference about merchant acceptance across markets.
+In the separate unweighted ordered logit ($n=562$), the estimated cumulative odds ratios for higher in-store digital payment frequency were 0.69 for women and 2.15 for respondents who reported reading text messages. The merchant-reason regression uses 711 respondents with substantive responses and $Y=1$. This selected sample limits inference about merchant acceptance across markets.
 
 \section{Implications and Limits of the Evidence}
 \textbf{Payment access.} Debit card possession was a strong predictor of digital merchant payment participation. It can reflect broader financial engagement and can enable card payments that count directly toward the outcome. Estimating the effect of cardless UPI onboarding would require linked issuer or app records on route eligibility, registration attempts, registration success, and subsequent UPI merchant use. A phased issuer rollout with credible comparisons or randomized onboarding assistance could test that hypothesis.
