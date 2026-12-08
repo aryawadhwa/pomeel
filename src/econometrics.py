@@ -410,12 +410,14 @@ def wage_recipient_contrast(cohort: pd.DataFrame, pooled: bool) -> dict:
     return {'N_Recipients': len(recipients), 'N_Account': int(counts[1]), 'N_Cash': int(counts[0]), **estimates}
 
 
-def debit_card_contrast(cohort: pd.DataFrame) -> dict:
+def debit_card_contrast(cohort: pd.DataFrame, features=CORE_GLM_FEATURES) -> dict:
     """Return the wave-specific card contrast and its wage-response-adjusted sample size."""
     # The core logit includes the wage factor and uses substantive wage responses.
     eligible = cohort['wage_channel_code'].isin([1, 2, 3, 4])
-    contrast = _fit_weighted_logit_ame(cohort, CORE_GLM_FEATURES).set_index('Feature').loc['has_debit_card']
-    return {'N': int(eligible.sum()), 'Estimate': contrast['AME_dy_dx'], 'CI_Low': contrast['CI_Low'], 'CI_High': contrast['CI_High']}
+    if {'wage_bank', 'wage_cash'}.issubset(features):
+        cohort = cohort.loc[eligible]
+    contrast = _fit_weighted_logit_ame(cohort, features).set_index('Feature').loc['has_debit_card']
+    return {'N': len(cohort), 'Estimate': contrast['AME_dy_dx'], 'CI_Low': contrast['CI_Low'], 'CI_High': contrast['CI_High']}
 
 
 def run_wage_channel_audit(capable_df: pd.DataFrame, output_dir: str = 'figures') -> Dict[str, pd.DataFrame]:
