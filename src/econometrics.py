@@ -1,7 +1,7 @@
 """
 Econometric & Behavioral Audit Suite:
 1. Weighted prevalence and standardized probability contrasts
-2. Order-Invariant Non-Linear Blinder-Oaxaca / Yun-Fairlie Decomposition with Bootstrap CIs
+2. Weighted logit gap decomposition and reference-model sensitivity
 3. Subgroup Heterogeneity, Carded Sub-Cohort Isolation & Endogeneity / Age Tests
 4. 2024 Digital Connectivity Tracker Deep-Dive (Smartphone con9, English SMS con15, PIN con19),
    Intensive-Margin Payment Frequency (fin25e3), Merchant Refusal Logit (fin25e4==1),
@@ -18,6 +18,7 @@ import statsmodels.api as sm
 from scipy.special import expit
 from scipy.stats import norm
 from statsmodels.miscmodels.ordinal_model import OrderedModel
+from statsmodels.tools.sm_exceptions import PerfectSeparationError, PerfectSeparationWarning
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
@@ -192,145 +193,102 @@ def run_wave_separated_ames(capable_df: pd.DataFrame, output_dir: str = 'figures
     return merged
 
 
-def _compute_yun_fairlie_once(
-    df_a: pd.DataFrame,
-    df_b: pd.DataFrame,
-    active_cols: List[str],
-) -> Dict[str, Any]:
-    """
-    Single-pass non-linear Yun (2004) / Fairlie (2005) decomposition using
-    pooled survey-weighted Logit coefficients (order-invariant covariate weights).
-    """
-    df_pool = pd.concat([df_a, df_b], ignore_index=True)
-    X_pool = sm.add_constant(df_pool[active_cols].astype(float), has_constant='add')
-    y_pool = df_pool['no_digital_merchant_payment'].astype(float).values
-    w_pool = df_pool['wgt'].astype(float).values
-    res_pool = sm.GLM(y_pool, X_pool, family=sm.families.Binomial(), freq_weights=w_pool).fit()
-
-    X_a = sm.add_constant(df_a[active_cols].astype(float), has_constant='add')
-    X_b = sm.add_constant(df_b[active_cols].astype(float), has_constant='add')
-    w_a = df_a['wgt'].astype(float).values
-    w_b = df_b['wgt'].astype(float).values
-
-    mean_a = float(np.average(df_a['no_digital_merchant_payment'].values, weights=w_a))
-    mean_b = float(np.average(df_b['no_digital_merchant_payment'].values, weights=w_b))
-    raw_gap = mean_a - mean_b
-
-    p_a_ref = res_pool.predict(X_a)
-    p_b_ref = res_pool.predict(X_b)
-    endowment_effect = float(np.average(p_a_ref, weights=w_a) - np.average(p_b_ref, weights=w_b))
-    behavioral_effect = raw_gap - endowment_effect
-
-    # Yun (2004) exact order-invariant detailed covariate weights
-    beta = res_pool.params[active_cols].values
-    mean_xa = np.average(df_a[active_cols].astype(float).values, axis=0, weights=w_a)
-    mean_xb = np.average(df_b[active_cols].astype(float).values, axis=0, weights=w_b)
-    linear_terms = (mean_xa - mean_xb) * beta
-    denom = float(np.sum(linear_terms))
-    if abs(denom) > 1e-10:
-        cov_contribs = endowment_effect * (linear_terms / denom)
-    else:
-        cov_contribs = np.zeros_like(linear_terms)
-
-    pct_explained = (endowment_effect / raw_gap * 100.0) if abs(raw_gap) > 1e-8 else 0.0
-    return {
-        'mean_a': mean_a,
-        'mean_b': mean_b,
-        'raw_gap': raw_gap,
-        'endowment': endowment_effect,
-        'behavioral': behavioral_effect,
-        'pct_explained': pct_explained,
-        'pct_unexplained': 100.0 - pct_explained,
-        'cov_contribs': cov_contribs,
-    }
+def _decomposition_components(
+    X: np.ndarray, y: np.ndarray, w: np.ndarray, group_a: np.ndarray,
+) -> np.ndarray:
+    """Return observed gap, composition component, and residual for each reference."""
+    group_b = ~group_a
+    raw_gap = np.average(y[group_a], weights=w[group_a]) - np.average(y[group_b], weights=w[group_b])
+    components = []
+    for reference in (np.ones(len(y), dtype=bool), group_a, group_b):
+        design = X[reference]
+        if np.unique(y[reference]).size != 2 or np.linalg.matrix_rank(design) != X.shape[1]:
+            raise ValueError('Reference logit requires both outcomes and a full-rank design')
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', PerfectSeparationWarning)
+            fit = sm.GLM(y[reference], design, family=sm.families.Binomial(), freq_weights=w[reference]).fit()
+        if not fit.converged or not np.isfinite(fit.params).all():
+            raise ValueError('Reference logit failed to converge to finite coefficients')
+        predicted = fit.predict(X)
+        composition = (
+            np.average(predicted[group_a], weights=w[group_a])
+            - np.average(predicted[group_b], weights=w[group_b])
+        )
+        components.append((raw_gap, composition, raw_gap - composition))
+    return 100.0 * np.asarray(components)
 
 
-def _nonlinear_oaxaca_fairlie_bootstrap(
-    df_a: pd.DataFrame,
-    df_b: pd.DataFrame,
+def _bootstrap_gap_decomposition(
+    df: pd.DataFrame,
+    group_a: np.ndarray,
     feature_cols: List[str],
-    group_label: str,
-    n_boot: int = 300,
+    comparison: str,
+    references: tuple[str, str, str],
+    n_boot: int = 1000,
     random_state: int = 42,
-) -> Dict[str, Any]:
-    """Runs Yun-Fairlie decomposition with stratified weighted bootstrap 95% CIs."""
-    df_pool = pd.concat([df_a, df_b], ignore_index=True)
-    active_cols = [c for c in feature_cols if df_pool[c].nunique() > 1]
-    point = _compute_yun_fairlie_once(df_a, df_b, active_cols)
+) -> pd.DataFrame:
+    """Refit all three reference logits on common draws within group and survey wave."""
+    X = np.column_stack((np.ones(len(df)), df[feature_cols].to_numpy(dtype=float)))
+    y = df['no_digital_merchant_payment'].to_numpy(dtype=float)
+    w = df['wgt'].to_numpy(dtype=float)
+    wave = df['survey_wave'].to_numpy()
+    strata = [
+        np.flatnonzero(group_a == is_a)
+        for is_a in (True, False)
+    ]
+    cells = [
+        group[wave[group] == year]
+        for group in strata
+        for year in np.unique(wave[group])
+    ]
 
+    point = _decomposition_components(X, y, w, group_a)
     rng = np.random.default_rng(random_state)
-    boot_endow, boot_behav, boot_pct, boot_cov = [], [], [], []
-    n_a, n_b = len(df_a), len(df_b)
+    draws = []
     for _ in range(n_boot):
-        idx_a = rng.integers(0, n_a, size=n_a)
-        idx_b = rng.integers(0, n_b, size=n_b)
+        rows = np.concatenate([rng.choice(cell, size=len(cell), replace=True) for cell in cells])
         try:
-            b_res = _compute_yun_fairlie_once(df_a.iloc[idx_a], df_b.iloc[idx_b], active_cols)
-            boot_endow.append(b_res['endowment'])
-            boot_behav.append(b_res['behavioral'])
-            boot_pct.append(b_res['pct_explained'])
-            boot_cov.append(b_res['cov_contribs'])
-        except Exception:
+            draws.append(_decomposition_components(X[rows], y[rows], w[rows], group_a[rows]))
+        except (ValueError, PerfectSeparationError, PerfectSeparationWarning, np.linalg.LinAlgError):
             continue
+    if len(draws) < 2:
+        raise ValueError(f'{comparison}: too few valid bootstrap draws to estimate intervals')
 
-    boot_cov_arr = np.array(boot_cov)
-    agg = {
-        'Comparison': group_label,
-        'Rate_Group_A': point['mean_a'],
-        'Rate_Group_B': point['mean_b'],
-        'Raw_Gap_A_minus_B': point['raw_gap'],
-        'Endowment_Explained_Gap': point['endowment'],
-        'Endowment_CI_Low': float(np.percentile(boot_endow, 2.5)),
-        'Endowment_CI_High': float(np.percentile(boot_endow, 97.5)),
-        'Behavioral_Unexplained_Gap': point['behavioral'],
-        'Behavioral_CI_Low': float(np.percentile(boot_behav, 2.5)),
-        'Behavioral_CI_High': float(np.percentile(boot_behav, 97.5)),
-        'Pct_Explained_by_Endowments': point['pct_explained'],
-        'Pct_Explained_CI_Low': float(np.percentile(boot_pct, 2.5)),
-        'Pct_Explained_CI_High': float(np.percentile(boot_pct, 97.5)),
-        'Pct_Unexplained_Behavioral': point['pct_unexplained'],
-    }
-
-    detail_rows = []
-    for j, feat in enumerate(active_cols):
-        est = float(point['cov_contribs'][j])
-        share = (est / point['raw_gap'] * 100.0) if abs(point['raw_gap']) > 1e-8 else 0.0
-        ci_lo = float(np.percentile(boot_cov_arr[:, j], 2.5))
-        ci_hi = float(np.percentile(boot_cov_arr[:, j], 97.5))
-        detail_rows.append({
-            'Comparison': group_label,
-            'Feature': feat,
-            'Contribution_Gap_pp': est * 100.0,
-            'CI_Low_pp': ci_lo * 100.0,
-            'CI_High_pp': ci_hi * 100.0,
-            'Share_of_Total_Gap_Pct': share,
-        })
-
-    return {'aggregate': agg, 'detailed': pd.DataFrame(detail_rows)}
+    low, high = np.percentile(np.asarray(draws), [2.5, 97.5], axis=0)
+    result = pd.DataFrame({
+        'Comparison': comparison,
+        'Reference_Model': references,
+        'Group_A_N': len(strata[0]),
+        'Group_B_N': len(strata[1]),
+        'Rate_Group_A_Pct': 100.0 * np.average(y[group_a], weights=w[group_a]),
+        'Rate_Group_B_Pct': 100.0 * np.average(y[~group_a], weights=w[~group_a]),
+    })
+    for column, name in enumerate(('Observed_Gap', 'Covariate_Composition', 'Model_Residual')):
+        result[f'{name}_pp'] = point[:, column]
+        result[f'{name}_CI_Low_pp'] = low[:, column]
+        result[f'{name}_CI_High_pp'] = high[:, column]
+    return result.assign(Bootstrap_Attempted=n_boot, Bootstrap_Valid=len(draws))
 
 
-def run_fairlie_oaxaca_decomposition(capable_df: pd.DataFrame, output_dir: str = 'figures') -> pd.DataFrame:
-    """Runs Temporal (2021 vs 2024) and Gender (Female vs Male) decompositions with CIs."""
+def run_gap_decomposition(capable_df: pd.DataFrame, output_dir: str = 'figures') -> pd.DataFrame:
+    """Compare pooled and group-specific reference models for the temporal and gender gaps."""
     os.makedirs(output_dir, exist_ok=True)
-    df21 = capable_df[capable_df['survey_wave'] == 2021].copy()
-    df24 = capable_df[capable_df['survey_wave'] == 2024].copy()
-    decomp_time = _nonlinear_oaxaca_fairlie_bootstrap(
-        df21, df24, CORE_GLM_FEATURES, 'Temporal Shift: 2021 (A) vs 2024 (B)'
-    )
-
-    df_f = capable_df[capable_df['female'] == 1].copy()
-    df_m = capable_df[capable_df['female'] == 0].copy()
-    gender_feats = [c for c in CORE_GLM_FEATURES if c != 'female'] + ['wave_2024']
-    decomp_gender = _nonlinear_oaxaca_fairlie_bootstrap(
-        df_f, df_m, gender_feats, 'Gender Gap: Female (A) vs Male (B)'
-    )
-
-    res_df = pd.DataFrame([decomp_time['aggregate'], decomp_gender['aggregate']])
-    res_df.to_csv(os.path.join(output_dir, 'decomposition_results.csv'), index=False)
-
-    det_df = pd.concat([decomp_time['detailed'], decomp_gender['detailed']], ignore_index=True)
-    det_df.to_csv(os.path.join(output_dir, 'fairlie_detailed_decomposition.csv'), index=False)
-    return res_df
+    # All five 2024 respondents with emergency_possible == 0 have the outcome.
+    # Use the same supported design in all references and retain emergency_not_difficult.
+    features = [c for c in CORE_GLM_FEATURES if c != 'emergency_possible']
+    gender_features = [c for c in features if c != 'female'] + ['wave_2024']
+    results = pd.concat([
+        _bootstrap_gap_decomposition(
+            capable_df, capable_df['survey_wave'].eq(2021).to_numpy(), features,
+            '2021 minus 2024', ('Pooled', '2021', '2024'),
+        ),
+        _bootstrap_gap_decomposition(
+            capable_df, capable_df['female'].eq(1).to_numpy(), gender_features,
+            'Women minus men', ('Pooled', 'Women', 'Men'),
+        ),
+    ], ignore_index=True)
+    results.to_csv(os.path.join(output_dir, 'decomposition_results.csv'), index=False)
+    return results
 
 
 def run_subgroup_heterogeneity(capable_df: pd.DataFrame, output_dir: str = 'figures') -> pd.DataFrame:
@@ -662,9 +620,9 @@ def run_full_econometric_suite(
     ames_wave = run_wave_separated_ames(capable_df, output_dir=output_dir)
     wage_channels = run_wage_channel_audit(capable_df, output_dir=output_dir)
 
-    print("[Econometrics 2/6] Running Yun-Fairlie Non-Linear Decomposition with Bootstrap CIs...")
-    decomp = run_fairlie_oaxaca_decomposition(capable_df, output_dir=output_dir)
-    print(decomp[['Comparison', 'Rate_Group_A', 'Rate_Group_B', 'Raw_Gap_A_minus_B', 'Pct_Explained_by_Endowments', 'Pct_Unexplained_Behavioral']].to_string(index=False))
+    print("[Econometrics 2/6] Running weighted gap decomposition and reference-model sensitivity...")
+    decomp = run_gap_decomposition(capable_df, output_dir=output_dir)
+    print(decomp[['Comparison', 'Reference_Model', 'Observed_Gap_pp', 'Covariate_Composition_pp', 'Model_Residual_pp', 'Bootstrap_Valid']].to_string(index=False))
 
     print("\n[Econometrics 3/6] Running Subgroup Heterogeneity AMEs (Urban/Rural, Gender, Age)...")
     hetero = run_subgroup_heterogeneity(capable_df, output_dir=output_dir)

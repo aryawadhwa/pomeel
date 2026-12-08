@@ -5,7 +5,7 @@ Explainability & Publication Visualization Module:
    Wave Shift 2021 vs 2024, Pairwise SHAP Interactions + Calibration Curve,
    and Persona Waterfall Case Studies).
 2. Econometric Publication Figures (Wave-Separated AME Forest Plot with 95% CIs,
-   Detailed Yun-Fairlie Decomposition + fin25e4 Stated Barriers Panel,
+   Weighted gap decomposition and fin25e4 stated reasons,
    and 2024 Device/Literacy/PIN Effort-Expectancy + Urban-Rural Divergence Panel).
 """
 
@@ -387,7 +387,7 @@ def generate_econometric_figures(
     """
     Generates publication-grade economics figures:
     1. econ_ames_forest_plot.png (2021 vs 2024 contrasts with approximate 95% intervals)
-    2. econ_decomposition_and_barriers.png (Detailed Yun-Fairlie Decomposition + fin25e4)
+    2. econ_decomposition_and_barriers.png (Weighted gap decomposition and fin25e4)
     3. econ_2024_literacy_and_urban_gap.png (Device/Literacy/PIN Gaps + Urban-Rural Divergence)
     """
     os.makedirs(output_dir, exist_ok=True)
@@ -449,12 +449,10 @@ def generate_econometric_figures(
         plt.savefig(os.path.join(output_dir, 'econ_ames_forest_plot.png'), dpi=300, bbox_inches='tight')
         plt.close()
 
-    # Figure B: Detailed Yun-Fairlie Decomposition + 2024 Stated Reasons (fin25e4)
+    # Figure B: Weighted gap decomposition and 2024 stated reasons (fin25e4)
     decomp_path = os.path.join(output_dir, 'decomposition_results.csv')
-    det_path = os.path.join(output_dir, 'fairlie_detailed_decomposition.csv')
-    if os.path.exists(decomp_path) and os.path.exists(det_path) and not raw_capable_2024.empty:
+    if os.path.exists(decomp_path) and not raw_capable_2024.empty:
         dec = pd.read_csv(decomp_path)
-        det = pd.read_csv(det_path)
         c24_cash = raw_capable_2024.loc[raw_capable_2024['merchantpay_dig'] == 0]
         sub_r = c24_cash[c24_cash['fin25e4'].isin([1, 2, 3, 4, 5])]
         wt = sub_r['wgt'].sum()
@@ -472,41 +470,35 @@ def generate_econometric_figures(
 
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5.4), gridspec_kw={'width_ratios': [1.05, 1.15]})
 
-        # Panel A: Aggregate Yun-Fairlie Decomposition + Top Detailed Drivers Annotated
+        pooled = dec.loc[dec['Reference_Model'].eq('Pooled')].reset_index(drop=True)
         labels = [
-            f"Gender Gap\n(+{dec.iloc[1]['Raw_Gap_A_minus_B']*100:.1f} pp female)",
-            f"2021 → 2024 Drop\n(-{dec.iloc[0]['Raw_Gap_A_minus_B']*100:.1f} pp)",
+            f"{row.Comparison}\n({row.Observed_Gap_pp:+.1f} pp observed)"
+            for row in pooled.itertuples()
         ]
-        # Order: y_d = [0 (Gender), 1 (Temporal)]
-        explained = np.array([dec.iloc[1]['Pct_Explained_by_Endowments'], dec.iloc[0]['Pct_Explained_by_Endowments']])
-        unexplained = np.array([dec.iloc[1]['Pct_Unexplained_Behavioral'], dec.iloc[0]['Pct_Unexplained_Behavioral']])
+        y_positions = np.arange(len(pooled))
+        for name, label, color, offset, marker in [
+            ('Covariate_Composition', 'Covariate composition', '#1f4e78', -0.13, 'o'),
+            ('Model_Residual', 'Model residual', '#d95f02', 0.13, 's'),
+        ]:
+            positions = y_positions + offset
+            ax1.hlines(positions, pooled[f'{name}_CI_Low_pp'], pooled[f'{name}_CI_High_pp'], color=color, lw=2)
+            ax1.plot(pooled[f'{name}_pp'], positions, marker, color=color, label=label)
 
-        y_d = np.arange(2)
-        ax1.barh(y_d, explained, height=0.42, color='#1f4e78', label='Explained by Observed Endowments', edgecolor='white')
-        ax1.barh(y_d, unexplained, left=explained, height=0.42, color='#d95f02', label='Unexplained by the model', edgecolor='white')
-        for i in range(2):
-            ax1.text(explained[i] / 2, i, f'{explained[i]:.1f}%', va='center', ha='center', color='white', fontweight='bold', fontsize=10.5)
-            ax1.text(explained[i] + unexplained[i] / 2, i, f'{unexplained[i]:.1f}%', va='center', ha='center', color='white', fontweight='bold', fontsize=10.5)
-
-        ax1.text(2.0, -0.34, 'Top covariates: Debit card (+30.2%), Bank wage (+13.4%), Borrowing (+7.6%)', fontsize=8.3, color='#1f4e78', fontweight='bold')
-        ax1.text(2.0, 0.66, 'Top drivers: Debit card (+36.7%), Borrowing/Saving (+71.1%), offset by broader lower-educ reach', fontsize=8.3, color='#1f4e78', fontweight='bold')
-
-        ax1.set_yticks(y_d)
-        ax1.set_yticklabels(labels, fontsize=10, fontweight='bold')
-        ax1.set_xlim(0, 102)
-        ax1.set_ylim(-0.55, 1.55)
-        ax1.set_xlabel('Share of Raw Gap (%)', fontsize=10.5, fontweight='bold')
-        ax1.set_title('A. Yun-Fairlie Non-Linear Gap Decomposition', fontsize=12, fontweight='bold', pad=10)
+        ax1.axvline(0, color='#666666', linestyle='--', linewidth=1)
+        ax1.set_yticks(y_positions, labels, fontsize=10)
+        ax1.set_ylim(len(pooled) - 0.5, -0.5)
+        ax1.set_xlabel('Contribution to observed gap (percentage points)', fontsize=10.5, fontweight='bold')
+        ax1.set_title('A. Gap Decomposition (Pooled Reference)', fontsize=12, fontweight='bold', pad=10)
         ax1.spines['top'].set_visible(False)
         ax1.spines['right'].set_visible(False)
-        ax1.legend(loc='upper center', bbox_to_anchor=(0.5, -0.20), ncol=1, frameon=True, facecolor='white', edgecolor='#dddddd', fontsize=9)
+        ax1.legend(loc='upper center', bbox_to_anchor=(0.5, -0.20), ncol=2, frameon=False, fontsize=9)
 
         bar_cols = ['#b2182b' if 'Habit' in x else ('#d95f02' if 'Merchant' in x else '#4575b4') for x in r_df['Reason']]
         bars = ax2.barh(r_df['Reason'], r_df['Pct'], color=bar_cols, height=0.55)
         for bar, val in zip(bars, r_df['Pct']):
             ax2.text(val + 1.2, bar.get_y() + bar.get_height() / 2, f'{val:.1f}%', va='center', fontsize=10, fontweight='bold', color='#222222')
         ax2.set_xlim(0, 92)
-        ax2.set_xlabel('Weighted Share of Cash-Reliant Capable Adults (%)', fontsize=10.5, fontweight='bold')
+        ax2.set_xlabel('Weighted share among valid responses (%)', fontsize=10.5, fontweight='bold')
         ax2.set_title(f'B. Self-Reported Barriers in 2024 Findex (n = {len(sub_r)})', fontsize=12, fontweight='bold', pad=10)
         ax2.grid(axis='x', linestyle='--', alpha=0.35)
         ax2.spines['top'].set_visible(False)
